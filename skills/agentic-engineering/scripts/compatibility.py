@@ -23,12 +23,13 @@ def audit(root=ROOT):
         if not re.fullmatch(r"20\d\d-\d\d-\d\d", data.get("verified", "")):
             raise ValueError("registry needs verification date")
         for model in data.get("models", []):
-            required = {"id", "aliases", "roles", "efforts", "delegation", "eligibility", "alternatives", "deprecated", "main", "execution"}
+            required = {"id", "aliases", "roles", "efforts", "delegation", "eligibility", "alternatives", "deprecated", "main", "execution", "tier"}
             if set(model) != required or model["id"] in ids:
                 raise ValueError("invalid or duplicate model")
             if not all(isinstance(model[k], list) for k in ("aliases", "roles", "efforts", "eligibility", "alternatives")):
                 raise ValueError("model attributes must be lists")
             if (model["execution"] not in ("all", "none", "mechanical")
+                    or model["tier"] not in ("engineering", "lightweight")
                     or any(type(model[k]) is not bool for k in ("deprecated", "delegation"))
                     or not set(model["roles"]) <= {"scout","mechanic","builder","debugger","verifier"}):
                 raise ValueError("invalid model controls")

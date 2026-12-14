@@ -2,11 +2,15 @@
 
 ## Set a shared budget
 
-| Profile | Concurrent helpers | Maximum depth below main |
-| --- | --- | --- |
-| lean | 0 by default, 1 when required | 1 |
-| standard | Prefer 2–3 for independent outputs, maximum 3 | 1 |
-| expanded | Prefer 3–5 when justified, maximum 7 | 3 |
+| Profile | Engineering | Lightweight | Total helpers | Depth below main |
+| --- | ---: | ---: | ---: | ---: |
+| Lean | 1 | 2 | 2 | 1 |
+| Standard | 3 | 7 | 10 | 2 |
+| Expanded | 5 | 20 | 25 | 3 |
+
+Count actual worker models, independent of role. Sonnet, GPT-6.1 Terra and Gemini 4 Neon consume engineering slots. Haiku, GPT-6 Luna, GPT-5.6 Luna and Gemini 4 Hydrogen consume lightweight slots. A Terra running a lookup still uses engineering capacity. Unknown explicitly approved Codex IDs consume engineering capacity. Tier labels describe scheduling policy and imply no price or capability equivalence.
+
+These are simultaneous ceilings across the session. Exclude main. Never fill one tier with unused slots from another. When three Standard builders are active, continue useful lightweight work while a fourth builder waits. A full lightweight tier need not block an eligible engineer. Prefer the smallest team that shortens the critical path.
 
 Respect the tightest host, project, user and profile cap. A bigger subscription alone changes nothing. Drop optional scouting and reviews first under quota pressure. At exhaustion checkpoint and stop. Track observed usage when exposed. Never translate API pricing into subscription quota.
 
@@ -28,8 +32,8 @@ Use Haiku only with bounded inputs, an exact rule, no unresolved judgment and a 
 
 1. Identify each task's predecessors, reads, writes, shared resources and acceptance check. Resolve dependency cycles by agreeing on the smallest common contract. Keep blocked tasks queued until prerequisites are accepted.
 2. Serialize conflicting access, including a reader of unfinished changes. Include lockfiles, generated clients, databases and ports. For isolated worktrees designate a single integration owner. Never discard dirty worktrees. Separate preparation from external actions.
-3. Count each active descendant, including waiting parents, plus unclaimed launch reservations. Reserve before launch and convert the reservation to an active slot on confirmation. Count a pending launch once. For example, five active and two pending leaves no room under seven. An uncertain launch holds its slot until reconciled.
-4. Default to leaves. Only explicitly authorized coordinators (Sonnet on Claude) may subdivide reserved slots. Require a distinct independent subproblem at depth two and evidence a flat split fails at depth three. If shared accounting or model selection is unreliable, flatten. Never wait on a child without a reserved slot.
+3. Count each active descendant, including waiting parents, plus unclaimed launch reservations. Reserve before launch and convert the reservation to an active slot on confirmation. Count a pending launch once. Three active builders, five scouts and two pending scouts fill Standard. An uncertain launch holds its slot until reconciled.
+4. Default to leaves. Only explicitly authorized engineering coordinators may subdivide reserved slots. Standard allows lightweight children at depth two. Expanded permits engineering coordinators at depth two. Lightweight agents never spawn children. Require a distinct independent subproblem at depth two and evidence a flat split fails at depth three. If shared accounting or model selection is unreliable, flatten. Never wait on a child without a reserved slot.
 5. Use fresh context and a compact brief. Avoid forks that inherit model or permissions. Prefer a follow-up for the same owner when the base, policy and context still match. Run in the background only if useful independent work remains. Use completion notifications where available.
 
 ## Dispatch on events

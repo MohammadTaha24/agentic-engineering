@@ -5,8 +5,8 @@
   "verified": "2026-12-14",
   "models": [
     {
-      "id": "host-approved",
-      "aliases": [],
+      "id": "gpt-6.1-terra",
+      "aliases": ["terra"],
       "roles": [
         "scout",
         "mechanic",
@@ -22,7 +22,34 @@
       "alternatives": [],
       "deprecated": false,
       "main": "codex",
-      "execution": "all"
+      "execution": "all",
+      "tier": "engineering"
+    },
+    {
+      "id": "gpt-6-luna",
+      "aliases": ["luna"],
+      "roles": ["scout", "mechanic"],
+      "efforts": [],
+      "delegation": true,
+      "eligibility": ["Use only when available and included in the account plan"],
+      "alternatives": [],
+      "deprecated": false,
+      "main": null,
+      "execution": "none",
+      "tier": "lightweight"
+    },
+    {
+      "id": "gpt-5.6-luna",
+      "aliases": [],
+      "roles": ["scout", "mechanic"],
+      "efforts": [],
+      "delegation": true,
+      "eligibility": ["Use only when available and included in the account plan"],
+      "alternatives": ["gpt-6-luna"],
+      "deprecated": false,
+      "main": null,
+      "execution": "none",
+      "tier": "lightweight"
     }
   ]
 }

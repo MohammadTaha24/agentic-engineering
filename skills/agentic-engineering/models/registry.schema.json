@@ -105,6 +105,9 @@
             "mechanical",
             "none"
           ]
+        },
+        "tier": {
+          "enum": ["engineering", "lightweight"]
         }
       },
       "additionalProperties": false

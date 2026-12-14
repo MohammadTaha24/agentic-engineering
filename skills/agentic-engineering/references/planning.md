@@ -23,7 +23,7 @@ For each candidate name the artifact, acceptance check, stable inputs, predecess
 
 1. Collapse inseparable changes. Split off a small shared contract if doing so safely frees independent work. Prefer one owner for an unresolved transaction boundary.
 2. Identify tasks with accepted prerequisites. Rank by longest remaining dependent chain, then distinct downstream tasks and relative duration. Use unit weights when estimates are missing. Avoid precise time forecasts without measurements.
-3. Compare expected overlap against setup and verification cost. Choose direct for one coherent change, hybrid for main plus helpers, parallel for independently delegated outputs, hierarchical only for a justified expanded subgraph.
+3. Compare expected overlap against setup and verification cost. Choose direct for one coherent change, hybrid for main plus helpers, parallel for independently delegated outputs, hierarchical for a justified engineering coordinator with lightweight children on Standard or deeper work on Expanded.
 4. For a substantial plan show task, needs, owner, output/check, what starts together, what waits and why. Keep assignments provisional until resources and model availability are confirmed.
 5. On new evidence add, split or combine queued work. Preserve stable IDs and cumulative attempts for the same problem. Reject cycles. Invalidate changed assumptions and downstream results only. Recalculate after each event.
 

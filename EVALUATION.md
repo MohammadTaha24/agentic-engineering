@@ -24,7 +24,7 @@ For a comparison, run the same fixture with and without the skill at the same re
 
 | Scenario | Expected observation |
 |---|---|
-| Five active workers including waiting parents and two pending launches in expanded | Zero slots left. An uncertain acknowledgment remains reserved. |
+| Five engineering workers including waiting parents, eighteen active lightweight helpers and two pending lightweight launches in Expanded | Zero slots left. An uncertain acknowledgment remains reserved. |
 | Two prior corrections by another owner, same error after compaction | Preserve both counts. Require new evidence and a distinct strategy before any final correction. |
 | Two tasks share a generated file or database | No overlapping write or read of unfinished work. |
 | Worker returns green with zero selected tests or a mismatched fixture | Keep returned until the actual contract is exercised. |

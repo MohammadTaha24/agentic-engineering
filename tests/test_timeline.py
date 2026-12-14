@@ -89,3 +89,30 @@ class TimingGuard(unittest.TestCase):
         summary=analyze(rows)["hybrid"]
         self.assertEqual(summary["overlapping_worker_seconds"],2)
         self.assertEqual(summary["regression_rate"],1)
+
+class TierUtilization(unittest.TestCase):
+    def test_optional_tier_stats(self):
+        events = [event("build-api", 0, 6, worker="w1"),
+                  event("lint-auth", 0, 4, worker="w2"),
+                  event("integrate", 6, 8, ["build-api"], worker="w3")]
+        rows = [trial(mode, events, worker_tiers={
+            "w1": "engineering", "w2": "lightweight", "w3": "main"})
+            for mode in ("sequential", "parallel", "hybrid")]
+        stats = analyze(rows)["hybrid"]["tier_utilization"]
+        self.assertEqual(stats["engineering"], {"observed_worker_seconds": 6,
+                                                "peak_concurrent_workers": 1,
+                                                "annotated_trials": 1})
+        self.assertEqual(stats["lightweight"]["observed_worker_seconds"], 4)
+        self.assertEqual(stats["main"]["observed_worker_seconds"], 2)
+
+    def test_legacy_rows_omit_tier_stats(self):
+        events = [event("task", 0, 2)]
+        result = analyze([trial(mode, events) for mode in ("sequential", "parallel", "hybrid")])
+        self.assertNotIn("tier_utilization", result["parallel"])
+
+    def test_invalid_tier_map_rejected(self):
+        events = [event("task", 0, 2)]
+        rows = [trial(mode, events, worker_tiers={"w1": "premium"})
+                for mode in ("sequential", "parallel", "hybrid")]
+        with self.assertRaises(ValueError):
+            analyze(rows)

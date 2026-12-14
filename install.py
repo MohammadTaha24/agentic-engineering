@@ -14,6 +14,14 @@ LIMITS = {
     "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "3",
     "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "7",
 }
+LIMIT_PROFILES = {
+    "lean": {"CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "2",
+             "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1"},
+    "standard": {"CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "10",
+                 "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "2"},
+    "expanded": {"CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "25",
+                  "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "3"},
+}
 
 
 def preflight():
@@ -45,17 +53,29 @@ def unique_object(pairs):
     return obj
 
 
-def merge_settings(raw):
+def merge_settings(raw, values=None, owned_values=None):
+    strict_legacy = values is None and owned_values is None
+    values = LIMITS if values is None else values
+    owned_values = {} if owned_values is None else owned_values
     data = {} if raw is None else json.loads(raw, object_pairs_hook=unique_object)
     if not isinstance(data, dict) or not isinstance(data.setdefault("env", {}), dict):
         raise ValueError("Claude settings and env must be JSON objects")
     env = data["env"]
-    for key, value in LIMITS.items():
-        if key in env and env[key] != value:
+    if strict_legacy:
+        for key, value in values.items():
+            if key in env and env[key] != value:
+                raise ValueError(f"Conflicting {key}. Reconcile manually before using --limits")
+    for key, value in values.items():
+        if key in owned_values and env.get(key) != owned_values[key]:
             raise ValueError(f"Conflicting {key}. Reconcile manually before using --limits")
-    if LIMITS.keys() <= env.keys():
+    changed = False
+    for key, value in values.items():
+        if key in owned_values or key not in env:
+            if env.get(key) != value:
+                env[key] = value
+                changed = True
+    if not changed:
         return raw
-    env.update(LIMITS)
     return (json.dumps(data, indent=2, allow_nan=False) + "\n").encode()
 
 
@@ -124,8 +144,10 @@ def version_tuple(version):
     return tuple(map(int, version.split(".")))
 
 
-def latest_release():
+def latest_release(version=None):
     """Read only regular skill blobs from a stable tag. Never run remote code."""
+    if version is not None:
+        version_tuple(version)
     with tempfile.TemporaryDirectory() as folder:
         env = {k:v for k,v in os.environ.items() if k not in
                ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
@@ -136,10 +158,11 @@ def latest_release():
             return subprocess.check_output(["git", *args], cwd=folder, env=env, timeout=90)
 
         git("init", "--bare", "--quiet")
-        refs = git("ls-remote", "--tags", "--refs", UPSTREAM, "refs/tags/v*").decode()
+        refs = git("ls-remote", "--tags", "--refs", UPSTREAM,
+                   "refs/tags/v" + version if version else "refs/tags/v*").decode()
         tags = re.findall(r"^([0-9a-f]+)\s+refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$", refs, re.M)
         if not tags:
-            raise ValueError("No stable release found")
+            raise ValueError("No matching stable release found")
         oid, version = max(tags, key=lambda pair: version_tuple(pair[1]))
         ref = "refs/tags/v" + version
         git("fetch", "--quiet", "--depth=1", "--no-tags", UPSTREAM, ref+":"+ref)
@@ -167,11 +190,14 @@ def latest_release():
         return files
 
 
-def install(project, host, apply=False, limits=False, action="install"):
+def install(project, host, apply=False, limits=False, action="install", version=None,
+            limits_profile=None):
     if not project.is_dir():
         raise ValueError("Select an existing project directory")
-    if limits and (host != "claude" or action not in ("install","upgrade")):
-        raise ValueError("--limits requires Claude install or upgrade")
+    if (limits or limits_profile) and (host != "claude" or action not in ("install","upgrade","download","update")):
+        raise ValueError("Claude limit settings require install, upgrade, download or update")
+    if limits and limits_profile:
+        raise ValueError("Choose --limits or --limits-profile, not both")
     # Gemini and Codex consume the shared Agent Skills location. Keep one
     # receipt there so switching hosts never creates a shadowing duplicate.
     base = project.resolve() / {"claude": ".claude", "codex": ".agents",
@@ -182,17 +208,23 @@ def install(project, host, apply=False, limits=False, action="install"):
     for path in (base, target.parent, target):
         if path.is_symlink() or (path.exists() and not path.is_dir()):
             raise ValueError(f"Expected a non-symlink directory at {path}")
+    remote_source = action in ("download", "update")
     source = manifest(SOURCE) if action in ("install", "upgrade") else {}
+    if remote_source:
+        source = latest_release(version)
+        if action == "download":
+            action = "install"
     if action in ("install", "upgrade") and not source.get(Path("SKILL.md")):
         raise ValueError("Missing or empty source SKILL.md")
-    if source and SOURCE == PACKAGE and hashes(source) != json.loads(
+    if source and not remote_source and SOURCE == PACKAGE and hashes(source) != json.loads(
             Path(__file__).with_name("package.json.sha256").read_text()):
         raise ValueError("Source integrity check failed")
     original = regular(receipt)
     record = json.loads(original, object_pairs_hook=unique_object) if original is not None else {}
     if original is not None and (not isinstance(record, dict)
             or set(record) not in ({"hashes", "limits", "backup"},
-                                   {"hashes", "limits", "backup", "hosts"})
+                                   {"hashes", "limits", "backup", "hosts"},
+                                   {"hashes", "limits", "backup", "hosts", "limit_values"})
             or not isinstance(record["hashes"], dict)
             or not isinstance(record["limits"], list)
             or ("hosts" in record and (not isinstance(record["hosts"], list)
@@ -212,18 +244,23 @@ def install(project, host, apply=False, limits=False, action="install"):
     if action in ("upgrade","update","uninstall") and not old:
         raise ValueError("No installed skill")
     if action == "update":
-        source = latest_release()
         current = old.get(Path("VERSION"), b"1.0.0").decode().strip()
         latest = source[Path("VERSION")].decode().strip()
         print(f"Installed v{current}")
         if old == source:
             print("Already up to date")
-            return
-        if version_tuple(current) >= version_tuple(latest):
+            if not (limits or limits_profile):
+                return
+        elif version_tuple(current) >= version_tuple(latest):
             raise ValueError("Refusing downgrade or same-version replacement")
         action = "upgrade"
     backup = record.get("backup")
     owned = set(record.get("limits", []))
+    old_limit_values = record.get("limit_values", {k: LIMITS[k] for k in owned})
+    current_limit_values = dict(old_limit_values)
+    backup_limit_values = backup.get("limit_values", {k: LIMITS[k] for k in backup.get("limits", [])}) if backup else {}
+    if not isinstance(old_limit_values, dict) or set(old_limit_values) != owned:
+        raise ValueError("Invalid installer-owned limit values")
     # Receipts written before v2 had no consumer list. A managed .agents
     # install therefore belongs to Codex until another host registers.
     hosts = set(record.get("hosts", ["claude" if host == "claude" else "codex"]
@@ -243,29 +280,57 @@ def install(project, host, apply=False, limits=False, action="install"):
             raise ValueError("No previous installation")
         files, desired = restore(backup), set(backup["limits"])
         hosts.add(host)
-    if not (owned | desired) <= LIMITS.keys() or ((owned or desired) and host != "claude"):
+    profile_values = LIMIT_PROFILES.get(limits_profile, LIMITS if limits else {})
+    if limits_profile and limits_profile not in LIMIT_PROFILES:
+        raise ValueError("Unknown Claude limits profile")
+    if not (owned | desired) <= LIMITS.keys() or ((owned or desired or limits_profile or limits) and host != "claude"):
         raise ValueError("Invalid settings ownership")
     raw = merged = None
-    if limits or owned or desired:
+    if limits or limits_profile or owned or desired:
         raw = regular(settings)
         obj = {} if raw is None else json.loads(raw, object_pairs_hook=unique_object)
-        env = obj.get("env", {})
-        if any(env.get(k) != LIMITS[k] for k in owned):
+        env = obj.setdefault("env", {})
+        if not isinstance(env, dict):
+            raise ValueError("Expected env object")
+        if any(env.get(k) != old_limit_values[k] for k in owned):
             raise ValueError("Owned settings changed. Reconcile manually")
         merged = raw
-        if limits or desired - owned:
+        if limits or limits_profile:
             preflight()
-            merged = merge_settings(raw)
-            desired = owned | (LIMITS.keys() - env.keys())
-        elif owned - desired:
-            for key in owned - desired:
-                del env[key]
-            merged = json.dumps(obj, indent=2, allow_nan=False).encode()
-    if old and (old != files or desired != owned):
+            profile_values = LIMITS if limits else profile_values
+            conflicts = [key for key in profile_values if key not in owned
+                         and key in env and env[key] != profile_values[key]]
+            if conflicts and limits:
+                raise ValueError("Conflicting unowned Claude settings")
+            if conflicts:
+                print("Preserving existing settings overriding requested profile:", ", ".join(conflicts))
+            desired = owned | {k for k in profile_values if k not in env}
+            merged = merge_settings(raw, profile_values, old_limit_values)
+            new_limit_values = {k: profile_values[k] for k in desired}
+        elif action in ("uninstall", "rollback"):
+            if any(k in env for k in desired - owned):
+                raise ValueError("Rollback would overwrite a new user setting")
+            new_limit_values = {k: backup_limit_values[k] for k in desired}
+            if new_limit_values != current_limit_values:
+                if desired:
+                    preflight()
+                for key in owned - desired:
+                    del env[key]
+                env.update(new_limit_values)
+                merged = json.dumps(obj, indent=2, allow_nan=False).encode()
+        else:
+            new_limit_values = dict(old_limit_values)
+    else:
+        new_limit_values = {}
+    if old and (old != files or desired != owned or new_limit_values != current_limit_values):
         backup = dict(hashes=hashes(old), limits=sorted(owned),
                       files={k.as_posix():base64.b64encode(v).decode() for k,v in old.items()})
+        if current_limit_values:
+            backup["limit_values"] = current_limit_values
     new = dict(hashes=hashes(files), limits=sorted(desired), backup=backup,
                hosts=sorted(hosts))
+    if new_limit_values:
+        new["limit_values"] = new_limit_values
     if action == "upgrade" and len(hosts) > 1 and old != files:
         print("Warning: this upgrade changes the shared skill used by " +
               ", ".join(sorted(hosts)))
@@ -329,9 +394,20 @@ if __name__ == "__main__":
     parser.add_argument("--host", choices=["codex","claude","gemini"], required=True)
     parser.add_argument("--apply", action="store_true", help="Write changes")
     parser.add_argument("--limits", action="store_true", help="Set Claude depth 3 and concurrency 7")
+    parser.add_argument("--limits-profile", choices=sorted(LIMIT_PROFILES),
+                        help="Set installer-owned Claude limits to a named profile")
+    parser.add_argument("--download", action="store_true",
+                        help="Install the latest stable release instead of local files")
+    parser.add_argument("--version", help="Pin --download or --update to a stable X.Y.Z release")
     args = parser.parse_args()
     try:
+        if args.download and args.action != "install":
+            parser.error("--download selects install and cannot be combined with another operation")
+        if args.version and not (args.download or args.action == "update"):
+            parser.error("--version requires --download or --update")
+        if args.download:
+            args.action = "download"
         install(Path.home() if args.personal else args.project, args.host,
-                args.apply, args.limits, args.action)
+                args.apply, args.limits, args.action, args.version, args.limits_profile)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as error:
         parser.error(str(error))

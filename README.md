@@ -1,4 +1,4 @@
-# Agentic Engineering v2
+# Agentic Engineering v2.1
 
 A subscription-aware engineering skill for Claude Code, Codex and Google Antigravity that decides when to work directly, when to delegate, and what evidence a change needs.
 
@@ -9,6 +9,17 @@ A backend project can have several independent streams. Suppose permissions and 
 - **Direct** for one coupled task. **Hybrid** for main plus concurrent helpers. **Parallel** when the main directs separate workers. **Hierarchical** for justified expanded work only.
 - [Planning](skills/agentic-engineering/references/planning.md) ranks remaining dependencies and exposes shared resources. [Coordination](skills/agentic-engineering/references/coordination.md) describes slot accounting, context and reassignment.
 - The optional [scheduler](skills/agentic-engineering/scripts/scheduler.py) recommends eligible reservations after each event. Native host tools launch agents. The skill cannot override a host restriction or guarantee parallel execution.
+
+## Download without cloning
+
+Get [install.py](https://github.com/MohammadTaha24/agentic-engineering/releases/latest/download/install.py) and [SHA256SUMS](https://github.com/MohammadTaha24/agentic-engineering/releases/latest/download/SHA256SUMS) from the same GitHub release. Review the script and compare `shasum -a 256 install.py` to its published checksum. Use Python 3.9+ and Git. Preview first, then add `--apply` to write files.
+
+```sh
+python3 install.py --host codex --personal --download
+python3 install.py --host codex --personal --download --apply
+```
+
+Choose `--host claude` or `--host gemini` as appropriate. Replace `--personal` with `--project /path/to/project` for a single repository. Add `--version 2.1.0` to either `--download` or `--update` to select a stable tag. Use `--update` for an existing managed installation. The standalone installer itself is updated by downloading the new script. The release ZIP contains the skill, installer, manifest and license for offline local installation.
 
 ## Install in one project
 
@@ -53,7 +64,9 @@ python3 install.py --host codex --project /path/to/project --uninstall
 
 An upgrade requires an unchanged managed installation. For a legacy copy, install the identical release first to register it or preserve it separately. The hidden `.agentic-engineering.json` receipt inside the host directory holds hashes, installer-owned limit keys and one previous skill backup. The final uninstall removes the managed skill and its owned limits, leaving the receipt for rollback. Rollback restores the previous skill and its limits. Keep this receipt and settings backups private, outside version control. Use one installer at a time and review local changes manually if a safety check fails.
 
-For optional Claude Code settings add `--limits` to preview a scope-wide depth limit of 3 and concurrent subagent limit of 7. This option requires Claude Code 2.1.219+ and plain JSON. It preserves unrelated settings and refuses conflicting limits. With `--apply`, existing settings are backed up beside the file. Keep `.claude/settings.json.*.bak` private and out of version control. To undo, compare with the backup and remove only settings added by the installer. Confirm effective limits in a fresh session. These ceilings apply to supported host behavior and do not guarantee a global process cap.
+Claude users can opt in to matching host limits with `--limits-profile lean`, `--limits-profile standard` or `--limits-profile expanded` on install or update. The profiles request 2, 10 or 25 total helpers and depths 1, 2 or 3 respectively. Tier budgets remain skill policy. A tighter host restriction always wins. Updating the skill alone does not raise existing settings.
+
+For compatibility with earlier Claude Code setups add `--limits` to preview a scope-wide depth limit of 3 and concurrent subagent limit of 7. This option requires Claude Code 2.1.219+ and plain JSON. It preserves unrelated settings and refuses conflicting limits. With `--apply`, existing settings are backed up beside the file. Keep `.claude/settings.json.*.bak` private and out of version control. To undo, compare with the backup and remove only settings added by the installer. Confirm effective limits in a fresh session. These ceilings apply to supported host behavior and do not guarantee a global process cap.
 
 ## Try it
 
@@ -61,11 +74,13 @@ In a new project session, invoke `$agentic-engineering` in Codex or `/agentic-en
 
 > Use standard mode. Trace the permission, notification and reporting paths. Investigate independent paths concurrently. Show me shared dependencies and acceptance checks before editing.
 
-| Subscription context | Profile | Default behavior |
-| --- | --- | --- |
-| Free or low remaining usage | lean | Direct work where permitted, one helper if required |
-| Claude Pro, ChatGPT Plus, Google AI Pro or unknown plan | standard | Prefer 2–3 helpers when justified, maximum 3 |
-| More headroom and explicit opt-in | expanded | Prefer 3–5 useful helpers, maximum 7 |
+| Profile | Engineering | Lightweight | Total helpers | Depth below main |
+| --- | ---: | ---: | ---: | ---: |
+| Lean | 1 | 2 | 2 | 1 |
+| Standard | 3 | 7 | 10 | 2 |
+| Expanded | 5 | 20 | 25 | 3 |
+
+Standard is the default. Expanded requires explicit opt-in and available headroom. Sonnet, Terra and Neon use engineering slots. Haiku, Luna and Hydrogen use lightweight slots. Standard can run three builders and seven lightweight helpers together when host limits permit. Unused lightweight slots cannot admit a fourth builder. See [scheduling and promotion](skills/agentic-engineering/references/recovery.md) for weights, waiting priority and handoffs.
 
 The $20-class default is a policy assumption. The skill cannot see your bill, guarantee savings, or unlock models. Tell it your profile in the request. It never initiates paid fallback. Opus directs work and evaluates results. Sonnet and known Codex sessions can execute directly. Gemini 4 Neon plans and implements. Hydrogen handles bounded discovery and mechanical work. Unknown sessions stay read-only. Helper limits exclude main.
 

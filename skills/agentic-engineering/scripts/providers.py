@@ -33,7 +33,9 @@ def allowed(main, role, model, approved=()):
                                       and role not in session["roles"]):
         return False
     if provider == "codex":
-        return role in session["roles"] and model in approved and not any(
+        entry = next((m for m in REGISTRY["codex"]["models"]
+                      if model.lower() in {m["id"], *m["aliases"]}), session)
+        return not entry["deprecated"] and role in entry["roles"] and model in approved and not any(
             token in model.lower() for token in ("opus","fable","premium","inherit","auto","gemini","claude"))
     for entry in REGISTRY[provider]["models"]:
         if entry["deprecated"] or role not in entry["roles"]:
@@ -63,6 +65,34 @@ def identity_matches(requested_model, observed_model, requested_effort=None, obs
     if requested_effort is not None and requested_effort != observed_effort:
         return False, "effort mismatch or unavailable"
     return True, "matched"
+
+
+def tier(main, model):
+    """Return execution tier from registry metadata, never from name guessing.
+
+    Unknown approved Codex models use the engineering tier as a conservative
+    default. Unknown/unapproved models on other providers return None.
+    """
+    if not isinstance(model, str):
+        return None
+    if main == "codex":
+        candidate = model.strip().lower()
+        for entry in REGISTRY["codex"]["models"]:
+            if not entry["deprecated"] and candidate in {entry["id"], *entry["aliases"]}:
+                return entry["tier"]
+        return "engineering"
+    if main not in SESSIONS or not isinstance(model, str):
+        return None
+    provider = SESSIONS[main][0]
+    candidate = model.strip().lower()
+    for entry in REGISTRY[provider]["models"]:
+        if entry["deprecated"]:
+            continue
+        identifiers = {entry["id"], *entry["aliases"]}
+        identifiers.update(entry["id"] + "-" + effort for effort in entry["efforts"])
+        if candidate in identifiers:
+            return entry.get("tier")
+    return None
 
 
 def validate_worker_identity(main, model, observed, effort, status):

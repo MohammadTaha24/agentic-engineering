@@ -15,7 +15,9 @@ if __name__ == "__main__":
 import dependencies
 import providers
 
-PROFILES = {"lean": (1, 1), "standard": (3, 1), "expanded": (7, 3)}
+LEGACY = {"lean": (1, 1), "standard": (3, 1), "expanded": (7, 3)}
+PROFILES = {"lean": (2, 1), "standard": (10, 2), "expanded": (25, 3)}
+TIERS = {"lean": (1, 2), "standard": (3, 7), "expanded": (5, 20)}
 MODELS = providers.MODELS  # Legacy import for v1 consumers.
 LIVE = {"reserved", "running", "stopping"}
 STATES = LIVE | {"queued", "returned", "accepted", "blocked", "failed", "canceled", "stale"}
@@ -109,6 +111,42 @@ def check_access(tasks):
                 access.append((key, field, path))
 
 
+def capacity(main, profile, tasks):
+    """Count every live descendant once, including pending and stopping owners."""
+    used = {"engineering": 0, "lightweight": 0}
+    cost = 0
+    for t in tasks.values():
+        if t["status"] not in LIVE or t.get("executor") == "main":
+            continue
+        tier = providers.tier(main, t["requested"])
+        used[tier] += 1
+        effort = t["effort"]
+        if t["requested"].endswith(("-xhigh", "-high")):
+            effort = t["requested"].rsplit("-", 1)[1]
+        cost += 1 if tier == "lightweight" else {"high":4,"xhigh":5,"max":5,
+                                               "ultra":5,"persistent":5}.get(effort,3)
+    remaining = {}
+    for name, limit in zip(("engineering","lightweight"), TIERS[profile]):
+        remaining[name] = limit - used[name]
+        require(remaining[name] >= 0, name + " capacity exceeded")
+    return remaining, cost
+
+
+def promote(snapshot, key, role, model, approved=()):
+    """Prepare a reconciled lightweight exception for engineering judgment."""
+    result = deepcopy(snapshot)
+    t, main = result["tasks"][key], result["main"]
+    require(result.get("version") == 2 and t["status"] == "blocked" and not t["effects"]
+            and t["executor"] == "worker" and t["requested"]
+            and providers.tier(main, t["requested"]) == "lightweight",
+            "confirm termination and reconcile effects before promotion")
+    require(role in ("builder","debugger","verifier") and providers.allowed(main,role,model,approved)
+            and providers.tier(main,model) == "engineering", "ineligible promotion")
+    t.update(status="queued", parent=None, role=role, requested=model, observed=None,
+             effort="default", evidence=[], fingerprints={})
+    return result
+
+
 def validate(snapshot, previous=None, root=None, approved=()):
     v2 = "version" in snapshot
     if v2:
@@ -120,7 +158,7 @@ def validate(snapshot, previous=None, root=None, approved=()):
     main, profile, tasks = (snapshot[k] for k in ("main","profile","tasks"))
     require(main in providers.MAINS and profile in PROFILES
             and isinstance(tasks, dict), "invalid session")
-    slots, depth = PROFILES[profile]
+    slots, depth = (PROFILES if v2 else LEGACY)[profile]
     prior = previous["tasks"] if previous else {}
     require(prior.keys() <= tasks.keys(), "missing previous tasks")
     active, owners = 0, set()
@@ -129,7 +167,9 @@ def validate(snapshot, previous=None, root=None, approved=()):
     main_busy = False
 
     for key, t in tasks.items():
-        require(label(key) and set(t) == (FIELDS | V2_FIELDS if v2 else FIELDS) and t["status"] in STATES and
+        fields = set(t) - {"age"} if v2 else set(t)
+        require(type(t.get("age", 0)) is int and t.get("age", 0) >= 0, "invalid wait age")
+        require(label(key) and fields == (FIELDS | V2_FIELDS if v2 else FIELDS) and t["status"] in STATES and
                 t["role"] in providers.ROLES and label(t["owner"]), "invalid task")
         for field in ("needs","effects","reads","writes","evidence"):
             require(isinstance(t[field], list), "expected list for " + field)
@@ -207,12 +247,21 @@ def validate(snapshot, previous=None, root=None, approved=()):
         owners.add(t["owner"])
         parent = t["parent"]
         level = 1
+        if v2 and parent and profile == "standard":
+            require(providers.tier(main, model) == "lightweight",
+                    "standard children must be lightweight")
         while parent is not None:
             level += 1
             require(level <= depth and parent in tasks and tasks[parent]["status"] in
                     ("running","stopping") and tasks[parent]["role"] in ("builder","debugger"),
                     "invalid active parent or depth")
+            if v2:
+                require(tasks[parent]["executor"] == "worker" and
+                        providers.tier(main, tasks[parent]["requested"]) == "engineering",
+                        "only engineering helpers may coordinate children")
             parent = tasks[parent]["parent"]
+    if v2:
+        capacity(main, profile, tasks)
     check_access(tasks)
     require(active <= slots, "capacity exceeded")
     return slots-active
@@ -248,9 +297,12 @@ def save(path, snapshot, **options):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["check","save","hash","migrate","invalidate"])
+    parser.add_argument("action", choices=["check","save","hash","migrate","invalidate","promote"])
     parser.add_argument("path", type=Path)
     parser.add_argument("--changed", action="append", default=[])
+    parser.add_argument("--task")
+    parser.add_argument("--role")
+    parser.add_argument("--model")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--approved", action="append", default=[])
@@ -264,6 +316,10 @@ if __name__ == "__main__":
                 require(args.output and not args.output.exists() and not args.output.is_symlink(),
                         "migration requires a new --output path")
                 free = save(args.output, migrate(load(args.path)), **options)
+            elif args.action == "promote":
+                require(args.task and args.role and args.model, "provide --task, --role and --model")
+                updated = promote(load(args.path), args.task, args.role, args.model, args.approved)
+                free = save(args.path, updated, **options)
             elif args.action == "invalidate":
                 require(args.changed, "specify --changed TASK")
                 updated = invalidate(load(args.path), args.changed)

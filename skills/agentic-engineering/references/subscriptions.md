@@ -8,3 +8,9 @@ Default to standard for a $20-class plan or unknown entitlement. The [capacity t
 4. When measurement is requested, read available subscription meters before and after in the same window. Record provider, plan, window, unit and observed change locally. Treat resets, concurrent unrelated activity, hidden meters or incomparable units as unknown. Never enable extra usage.
 
 Compare verified outcomes per unit of observed usage within the same plan. For zero or unknown usage report the raw counts only. Give correctness priority over throughput.
+
+## Optional relative budget
+
+When useful, set a separate live worker weight ceiling with scheduler `--budget N`. Lightweight work costs one scheduling unit. Engineering work costs three at ordinary effort, four at high, five at extra high or above. These are experimental relative weights. They cannot represent provider usage or predict remaining quota. Omit the flag for tier limits alone. A lower budget prevents new reservations without terminating current work. Never launch paid fallbacks.
+
+At each actual dispatch opportunity persist the scheduler's aging values on eligible waiting tasks. After three missed opportunities, consider older work first while still respecting dependencies and resource locks. Avoid repeated polling to advance age. When the shared cap is tight reserve the next free slot for a waiting critical engineering task before refilling optional scouting.

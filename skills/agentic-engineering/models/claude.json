@@ -22,7 +22,8 @@
       "alternatives": [],
       "deprecated": false,
       "main": "opus",
-      "execution": "none"
+      "execution": "none",
+      "tier": "engineering"
     },
     {
       "id": "sonnet",
@@ -46,7 +47,8 @@
       "alternatives": [],
       "deprecated": false,
       "main": "sonnet",
-      "execution": "all"
+      "execution": "all",
+      "tier": "engineering"
     },
     {
       "id": "haiku",
@@ -68,7 +70,8 @@
       "alternatives": [],
       "deprecated": false,
       "main": null,
-      "execution": "none"
+      "execution": "none",
+      "tier": "lightweight"
     }
   ]
 }

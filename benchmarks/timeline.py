@@ -10,6 +10,7 @@ FIELDS = {
     "usage_window", "usage_end_window", "workers", "events",
 }
 EVENT_FIELDS = {"task", "start", "end", "needs", "status", "worker"}
+TIERS = ("engineering", "lightweight", "main")
 
 
 def finite_nonnegative(value):
@@ -20,7 +21,7 @@ def analyze(rows):
     """Aggregate paired mode trials. Usage stays unknown for incomplete/reset meters."""
     groups = {mode: {} for mode in MODES}
     for row in rows:
-        if set(row) != FIELDS or row["mode"] not in groups:
+        if set(row) not in (FIELDS, FIELDS | {"worker_tiers"}) or row["mode"] not in groups:
             raise ValueError("invalid trial fields or mode")
         key = row["case"], row["pair"]
         group = groups[row["mode"]]
@@ -38,6 +39,11 @@ def analyze(rows):
         workers = row["workers"]
         if not isinstance(workers, list) or not workers or any(not isinstance(w, str) or not w for w in workers) or len(set(workers)) != len(workers):
             raise ValueError("provide unique worker identities")
+        worker_tiers = row.get("worker_tiers")
+        if worker_tiers is not None:
+            if (not isinstance(worker_tiers, dict) or set(worker_tiers) != set(workers)
+                    or any(tier not in TIERS for tier in worker_tiers.values())):
+                raise ValueError("worker_tiers must classify each worker as engineering, lightweight, or main")
         if not isinstance(row["events"], list) or not row["events"]:
             raise ValueError("at least one task event required")
 
@@ -103,6 +109,23 @@ def analyze(rows):
                 and after >= before and row["usage_window"]
                 and row["usage_window"] == row["usage_end_window"]):
             usage = after - before
+        tier_stats = None
+        if worker_tiers is not None:
+            tier_stats = {}
+            for tier in TIERS:
+                tier_events = [e for e in by_id.values() if worker_tiers[e["worker"]] == tier]
+                tier_deltas = {}
+                for event in tier_events:
+                    tier_deltas[event["start"]] = tier_deltas.get(event["start"], 0) + 1
+                    tier_deltas[event["end"]] = tier_deltas.get(event["end"], 0) - 1
+                concurrent = peak = 0
+                for instant in sorted(tier_deltas):
+                    concurrent += tier_deltas[instant]
+                    peak = max(peak, concurrent)
+                tier_stats[tier] = {
+                    "worker_seconds": sum(e["end"] - e["start"] for e in tier_events),
+                    "peak_concurrent_workers": peak,
+                }
         group[key] = {
             "wall_seconds": wall,
             "critical_path_seconds": critical,
@@ -116,6 +139,7 @@ def analyze(rows):
             "regressions": row["regressions"],
             "verified": row["verified"] and all(e["status"] == "passed" for e in by_id.values()),
             "usage": usage,
+            "tier_utilization": tier_stats,
         }
 
     present = [group for group in groups.values() if group]
@@ -141,6 +165,16 @@ def analyze(rows):
             "usage": total_usage,
             "usage_per_success": total_usage / successes if total_usage is not None and successes else None,
         }
+        tier_trials = [trial["tier_utilization"] for trial in trials if trial["tier_utilization"] is not None]
+        if tier_trials:
+            result[mode]["tier_utilization"] = {
+                tier: {
+                    "observed_worker_seconds": sum(sample[tier]["worker_seconds"] for sample in tier_trials),
+                    "peak_concurrent_workers": max(sample[tier]["peak_concurrent_workers"] for sample in tier_trials),
+                    "annotated_trials": len(tier_trials),
+                }
+                for tier in TIERS
+            }
     return result
 
 

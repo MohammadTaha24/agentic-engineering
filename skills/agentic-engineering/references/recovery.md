@@ -82,3 +82,15 @@ The scheduler reads the private file without writing or dispatching. It uses [de
 The optional cap is a total helper limit including currently active helpers. Lower it during quota pressure without dropping existing owners. Keep the original profile until active work fits a reduced profile. Freeze all work separately if quota is exhausted. Waiting includes tasks pending capacity, input acceptance or resources. Blocked includes failed prerequisites, unavailable models and unresolved effects. A critical path is a relative estimate over dependencies, excluding known failed branches. It cannot predict resource contention or host latency.
 
 When an input changes, reconcile handles and use `python3 -B scripts/checkpoint.py invalidate NEW --changed TASK --root /project` with permission. Repeat --changed for additional roots. Accepted or returned dependent outputs become stale. Affected live work becomes stopping and keeps its slots. Send cancellation through the host and confirm termination, inspect effects and record a terminal state before requeueing. Never reset attempt counts. Replace stale evidence before accepting new results.
+
+## Tier accounting in 2.1
+
+Version 2 snapshots still work. Tiers derive from the recorded model, so no extra tier field or duplicate counter is needed. Legacy unversioned checkpoints use the old caps until migration. If an old session already exceeds a new tier ceiling, freeze launches and reconcile the excess workers with the host before validating. Never delete live handles to create room.
+
+The scheduler reports remaining_helpers, remaining_by_tier, used_weight and aging. Per-tier availability shares the same total cap. Apply each aging value to the task's optional nonnegative integer `age` on an actual scheduling event. Save all selected reservation patches together before dispatch. A host may impose lower per-session, global or depth limits. Pass the effective total helper limit via --cap.
+
+When mechanical work becomes ambiguous, stop speculative attempts. Confirm the old owner has stopped, reconcile partial changes and effects, then save it as blocked. For example, from the skill directory:
+
+    python3 -B scripts/checkpoint.py promote SESSION --task T3 --role debugger --model sonnet --root /project
+
+This authorized write requeues the same task with existing attempts, dependencies and scope, clears obsolete proof and returns it to the main coordinator for reassignment. Update the queued owner handle before launch. Pass --approved for applicable models. Do not promote into an occupied slot or change provider. If no eligible model is available, leave it blocked.

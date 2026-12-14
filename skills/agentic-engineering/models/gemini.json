@@ -27,7 +27,9 @@
       "alternatives": [],
       "deprecated": false,
       "main": "neon",
-      "execution": "all"
+      "execution": "all",
+      "tier": "engineering",
+      "tier": "engineering"
     },
     {
       "id": "gemini-4-hydrogen",
@@ -51,7 +53,9 @@
       "alternatives": [],
       "deprecated": false,
       "main": "hydrogen",
-      "execution": "mechanical"
+      "execution": "mechanical",
+      "tier": "lightweight",
+      "tier": "lightweight"
     }
   ]
 }

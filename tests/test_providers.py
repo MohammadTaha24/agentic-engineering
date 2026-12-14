@@ -36,6 +36,17 @@ class Providers(unittest.TestCase):
         self.assertEqual(providers.identity_matches("gemini-4-neon-medium","gemini-4-neon-medium","medium",None),(False,"effort mismatch or unavailable"))
         self.assertEqual(providers.identity_matches("sonnet","sonnet"),(True,"matched"))
 
+    def test_execution_tier_registry(self):
+        self.assertEqual(providers.tier("sonnet", "sonnet"), "engineering")
+        self.assertEqual(providers.tier("neon", "gemini-4-neon-medium"), "engineering")
+        self.assertEqual(providers.tier("hydrogen", "gemini-4-hydrogen-low"), "lightweight")
+        self.assertEqual(providers.tier("codex", "gpt-6.1-terra"), "engineering")
+        self.assertEqual(providers.tier("codex", "gpt-6-luna"), "lightweight")
+        self.assertEqual(providers.tier("codex", "gpt-5.6-luna"), "lightweight")
+        self.assertEqual(providers.tier("codex", "account-approved-future-model"), "engineering")
+        self.assertEqual(providers.tier("codex", "gpt-6-luna-high"), "engineering")
+        self.assertIsNone(providers.tier("unknown", "sonnet"))
+
     def test_aliases_and_efforts(self):
         self.assertEqual(providers.normalize("gemini","Neon"),"gemini-4-neon")
         self.assertEqual(providers.normalize("gemini","hydrogen"),"gemini-4-hydrogen")

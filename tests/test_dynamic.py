@@ -100,7 +100,8 @@ class Dynamic(unittest.TestCase):
         initial = schedule(s)
         for key, patch in initial["ready"].items():
             s["tasks"][key].update(patch)
-        self.assertEqual(cp.validate(s), 0)
+        self.assertEqual(cp.validate(s), 7)
+        self.assertEqual(schedule(s)["remaining_by_tier"], {"engineering":0, "lightweight":7})
         self.assertFalse(schedule(s, cap=1)["ready"])
         self.accept(s, "b")
         self.assertEqual(set(schedule(s,root=self.root)["ready"]), {"e"})
@@ -114,7 +115,7 @@ class Dynamic(unittest.TestCase):
         self.assertEqual(changed["tasks"]["client"]["status"],"stale")
         self.assertEqual(changed["tasks"]["tests"]["status"],"stopping")
         self.assertEqual(changed["tasks"]["reports"]["status"],"accepted")
-        self.assertEqual(cp.validate(changed,root=self.root),2)
+        self.assertEqual(cp.validate(changed,root=self.root),9)
         self.assertEqual(s["tasks"]["api"]["status"],"accepted")
 
     def test_weighted_path_and_scope_change(self):
