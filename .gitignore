@@ -2,3 +2,5 @@ __pycache__/
 *.pyc
 .claude/settings.json.*.bak
 .DS_Store
+.claude/.agentic-engineering.json
+.agents/.agentic-engineering.json

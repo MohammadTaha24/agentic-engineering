@@ -4,7 +4,8 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
+import base64
+import hashlib
 import subprocess
 import tempfile
 
@@ -76,54 +77,176 @@ def write_settings(path, original, updated):
         pending.replace(path)
 
 
-def install(project, host, apply=False, limits=False):
+PACKAGE = SOURCE
+
+
+def hashes(files):
+    return {p.as_posix(): hashlib.sha256(data).hexdigest() for p, data in files.items()}
+
+
+def write_receipt(path, original, data):
+    with tempfile.TemporaryDirectory(dir=path.parent) as stage:
+        pending = Path(stage)/"receipt"
+        pending.touch(mode=0o600)
+        pending.write_text(json.dumps(data, sort_keys=True), encoding="utf8")
+        if original is None:
+            os.link(pending, path)
+        else:
+            if path.is_symlink() or path.read_bytes() != original:
+                raise ValueError("Receipt changed during operation")
+            pending.replace(path)
+
+
+def regular(path):
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise ValueError(f"Expected regular file at {path}")
+    return path.read_bytes() if path.exists() else None
+
+
+def restore(backup):
+    files = {}
+    for name, blob in backup["files"].items():
+        p = Path(name)
+        if p.is_absolute() or p.drive or ".." in p.parts or p.as_posix() != name:
+            raise ValueError("Unsafe backup entry")
+        files[p] = base64.b64decode(blob, validate=True)
+    if hashes(files) != backup["hashes"] or not files.get(Path("SKILL.md")):
+        raise ValueError("Invalid backup")
+    return files
+
+
+def install(project, host, apply=False, limits=False, action="install"):
     if not project.is_dir():
         raise ValueError("Select an existing project directory")
-    if limits and host != "claude":
-        raise ValueError("--limits requires --host claude")
+    if limits and (host != "claude" or action not in ("install","upgrade")):
+        raise ValueError("--limits requires Claude install or upgrade")
     base = project.resolve() / {"claude": ".claude", "codex": ".agents"}[host]
     target = base / "skills" / SOURCE.name
     settings = base / "settings.json"
+    receipt = base / ".agentic-engineering.json"
     for path in (base, target.parent, target):
         if path.is_symlink() or (path.exists() and not path.is_dir()):
             raise ValueError(f"Expected a non-symlink directory at {path}")
-    files = manifest(SOURCE)
-    if not files.get(Path("SKILL.md")):
+    source = manifest(SOURCE)
+    if not source.get(Path("SKILL.md")):
         raise ValueError("Missing or empty source SKILL.md")
-    exists = target.exists()
-    if exists and manifest(target) != files:
-        raise ValueError(f"Existing skill differs at {target}. Move it aside first")
-    if limits:
-        preflight()
-        if settings.is_symlink() or (settings.exists() and not settings.is_file()):
-            raise ValueError("Expected a regular settings file")
-        raw = settings.read_bytes() if settings.exists() else None
-        merged = merge_settings(raw)
-        if raw != merged:
-            print(f"Merge {LIMITS} into {settings} (back up existing file)")
-    print("Already installed" if exists else "Install", target)
+    if SOURCE == PACKAGE and hashes(source) != json.loads(
+            Path(__file__).with_name("package.json.sha256").read_text()):
+        raise ValueError("Source integrity check failed")
+    original = regular(receipt)
+    record = json.loads(original, object_pairs_hook=unique_object) if original is not None else {}
+    if original is not None and (not isinstance(record, dict)
+            or set(record) != {"hashes", "limits", "backup"}
+            or not isinstance(record["hashes"], dict)
+            or not isinstance(record["limits"], list)):
+        raise ValueError("Unrecognized receipt. Preserve it for manual review")
+    old = manifest(target) if target.exists() else {}
+    if record:
+        if record["hashes"] != hashes(old) or bool(old) != target.exists():
+            raise ValueError("Installed files changed. Preserve and reconcile local changes first")
+    elif target.exists() and old != source:
+        raise ValueError("Refusing to replace unmanaged skill")
+    if action != "install" and not record:
+        raise ValueError("Missing receipt. Install an identical version first")
+    if action == "install" and old and old != source:
+        raise ValueError("Use --upgrade for a managed installation")
+    if action in ("upgrade","uninstall") and not old:
+        raise ValueError("No installed skill")
+    backup = record.get("backup")
+    owned = set(record.get("limits", []))
+    desired = set(owned)
+    files = source
+    if action == "uninstall":
+        files, desired = {}, set()
+    elif action == "rollback":
+        if not backup:
+            raise ValueError("No previous installation")
+        files, desired = restore(backup), set(backup["limits"])
+    if not (owned | desired) <= LIMITS.keys() or ((owned or desired) and host != "claude"):
+        raise ValueError("Invalid settings ownership")
+    raw = merged = None
+    if limits or owned or desired:
+        raw = regular(settings)
+        obj = {} if raw is None else json.loads(raw, object_pairs_hook=unique_object)
+        env = obj.get("env", {})
+        if any(env.get(k) != LIMITS[k] for k in owned):
+            raise ValueError("Owned settings changed. Reconcile manually")
+        merged = raw
+        if limits or desired - owned:
+            preflight()
+            merged = merge_settings(raw)
+            desired = owned | (LIMITS.keys() - env.keys())
+        elif owned - desired:
+            for key in owned - desired:
+                del env[key]
+            merged = json.dumps(obj, indent=2, allow_nan=False).encode()
+    if old and (old != files or desired != owned):
+        backup = dict(hashes=hashes(old), limits=sorted(owned),
+                      files={k.as_posix():base64.b64encode(v).decode() for k,v in old.items()})
+    new = dict(hashes=hashes(files), limits=sorted(desired), backup=backup)
+    print(action, target, "receipt and one backup:", receipt)
+    if raw != merged:
+        print("Update Claude limits and back up existing settings:", settings)
     if not apply:
         print("Preview only. Pass --apply to write changes.")
         return
-    if not exists:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=target.parent) as stage:
-            staged = Path(stage) / SOURCE.name
-            shutil.copytree(SOURCE, staged, symlinks=True)
+    if new == record and old == files and raw == merged:
+        return
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=target.parent) as folder:
+        staged, prior = Path(folder)/"new", Path(folder)/"old"
+        if files:
+            staged.mkdir()
+            for name, data in files.items():
+                path = staged/name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
             if manifest(staged) != files:
-                raise ValueError("Source changed during installation")
-            staged.rename(target)
-    if limits and raw != merged:
-        write_settings(settings, raw, merged)
+                raise ValueError("Staging failed")
+        changed_settings = False
+        installed = False
+        try:
+            if old:
+                if manifest(target) != old:
+                    raise ValueError("Target changed during operation")
+                target.rename(prior)
+            if files:
+                if target.exists() or target.is_symlink():
+                    raise ValueError("Target appeared during operation")
+                staged.rename(target)
+                installed = True
+            if raw != merged:
+                write_settings(settings, raw, merged)
+                changed_settings = True
+            write_receipt(receipt, original, new)
+        except BaseException:
+            if installed:
+                target.rename(staged)
+            if prior.exists():
+                prior.rename(target)
+            if changed_settings and regular(settings) == merged:
+                if raw is None:
+                    settings.unlink()
+                else:
+                    write_settings(settings, merged, raw)
+            raise
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--project", type=Path, required=True)
-    parser.add_argument("--host", choices=["codex", "claude"], required=True)
+    where = parser.add_mutually_exclusive_group(required=True)
+    where.add_argument("--project", type=Path)
+    where.add_argument("--personal", action="store_true")
+    operations = parser.add_mutually_exclusive_group()
+    for op in ("upgrade","rollback","uninstall"):
+        operations.add_argument("--"+op, action="store_const", const=op, dest="action")
+    parser.set_defaults(action="install")
+    parser.add_argument("--host", choices=["codex","claude"], required=True)
     parser.add_argument("--apply", action="store_true", help="Write changes")
     parser.add_argument("--limits", action="store_true", help="Set Claude depth 3 and concurrency 7")
+    args = parser.parse_args()
     try:
-        install(**vars(parser.parse_args()))
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        install(Path.home() if args.personal else args.project, args.host,
+                args.apply, args.limits, args.action)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as error:
         parser.error(str(error))

@@ -1,0 +1,15 @@
+{
+  "SKILL.md": "b80800067f497704ebeb3649f7d07ef751e54b67bd6cba74f0dfb56821cd38bd",
+  "agents/openai.yaml": "9b4c6a76295c95f58959411e4e887ce888f0293170ac1532df808691bc7f12db",
+  "references/coordination.md": "ce07b19631e90f61dfdc872d58fbe42c3eaab13e4465e68bfaf7e282c425cd7c",
+  "references/debugging.md": "99cce48edc43efc564019bba4e7891d081ea45529e3fc1628e90cbdf1d879a26",
+  "references/engineering.md": "559ae61a5b7a3204b75b901467bd49486ff81e313b32df8df1ed90ed0a8f732e",
+  "references/planning.md": "0a06241c4221707ea078e7de74fae12947517a939bce9c5f0162caa4d5dc8874",
+  "references/recovery.md": "627c902bd6bb0875b9b758a3833bb43ffde9b5bc19fc48160973f875b70a4081",
+  "references/review.md": "00510d7bdd6de2c96147fd0e92c08dbd7e5655816196bc8600ff3b3def5e5955",
+  "references/routing.md": "0ce006c0b71b442e385e7bf452b02b310a21e392202f2a3efdf6f55ef1620eae",
+  "references/subscriptions.md": "1deed0c304f1bb480b5faa732746e94d837f64db622d00acb125c27c31d7ab77",
+  "references/verification.md": "37130a9893beaa925d3d32180ef78cd439fa5d9df9cdb7056806486cfe159e92",
+  "references/worktrees.md": "0ae453dce77a10a618ac28395f8b7137a23db4c3843aa4a19ce28b761772af8f",
+  "scripts/checkpoint.py": "4fa0d6328f482c5f36e765113f6c9b78072ae78a6e5a70a2806558268a8c9cb8"
+}

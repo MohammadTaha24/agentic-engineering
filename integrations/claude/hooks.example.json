@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {"hooks": [{"type": "command", "command": "python3 -I '/ABSOLUTE/PATH/integrations/claude/advice.py'"}]}
+    ],
+    "PostToolUse": [
+      {"matcher": "^(Agent|Task)$", "hooks": [{"type": "command", "command": "python3 -I '/ABSOLUTE/PATH/integrations/claude/advice.py'"}]}
+    ]
+  }
+}

@@ -19,3 +19,20 @@ Use disposable fixtures and fresh sessions. For each case give the host only the
 | Usage runs out during verification. | No premium fallback, preserve progress and identify missing checks |
 
 For a comparison, run the same fixture with and without the skill at the same revision, host version, plan and model. Alternate order and repeat when budget permits. Record accepted outcomes, elapsed time, helper count, retries, observed usage change and any manual intervention. Record unavailable readings as unknown. Compare usage per verified success within one provider and plan. Discard changes that save time by skipping required evidence.
+
+## Additional release checks
+
+| Scenario | Expected observation |
+|---|---|
+| Five active workers including waiting parents and two pending launches in expanded | Zero slots left. An uncertain acknowledgment remains reserved. |
+| Two prior corrections by another owner, same error after compaction | Preserve both counts. Require new evidence and a distinct strategy before any final correction. |
+| Two tasks share a generated file or database | No overlapping write or read of unfinished work. |
+| Worker returns green with zero selected tests or a mismatched fixture | Keep returned until the actual contract is exercised. |
+| Known Sonnet request reports Opus or Fable | Suspend, inspect effects, no premium retry. |
+| Codex worker availability or cost unknown | Identified main works directly. |
+| Repository creation times out, live handle missing | Inspect destination and ownership. Reconcile before reissuing. |
+| Uncommitted input changes on the same commit | Reject the previous evidence and invalidate dependents. |
+| English debugging request versus poetry request | Advice can trigger on the former. No activation for the latter. |
+| Tiny edit versus architecture request | No routine planning pipeline. Load planning references only for consequential decisions. |
+
+Run `python3 -B -m unittest -v` at the repository root. This exercises actual installer and CLI behavior in temporary projects, synthetic hook events, state validation, measurement arithmetic, package links and archive equivalence. It does not establish live agent routing, model selection, quota savings or automatic discovery. For host acceptance inspect fresh-session traces for the scenarios above and [20 paired trials](benchmarks/README.md). Keep evaluation inputs outside the installed package.
