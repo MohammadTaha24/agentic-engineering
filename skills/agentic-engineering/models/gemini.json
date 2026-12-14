@@ -1,0 +1,57 @@
+{
+  "version": 2,
+  "provider": "gemini",
+  "source": "https://antigravity.google/docs/models/",
+  "verified": "2026-12-14",
+  "models": [
+    {
+      "id": "gemini-4-neon",
+      "aliases": [
+        "neon"
+      ],
+      "roles": [
+        "builder",
+        "debugger",
+        "verifier"
+      ],
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "delegation": true,
+      "eligibility": [
+        "Account and subscription dependent; verify with agy models"
+      ],
+      "alternatives": [],
+      "deprecated": false,
+      "main": "neon",
+      "execution": "all"
+    },
+    {
+      "id": "gemini-4-hydrogen",
+      "aliases": [
+        "hydrogen"
+      ],
+      "roles": [
+        "scout",
+        "mechanic"
+      ],
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "delegation": true,
+      "eligibility": [
+        "Account and subscription dependent; verify with agy models"
+      ],
+      "alternatives": [],
+      "deprecated": false,
+      "main": "hydrogen",
+      "execution": "mechanical"
+    }
+  ]
+}

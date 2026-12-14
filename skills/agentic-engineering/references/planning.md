@@ -10,8 +10,34 @@ Describe two viable approaches when there is a real tradeoff. Include the smalle
 
 ## Plan execution
 
-Order slices by dependency. For each give the input, affected boundary, owner, observable acceptance check, preserved behavior and recovery point. Settle shared interfaces before splitting. Prefer a thin end-to-end change over several layers of unexercised code. Include rollout and rollback when changing stored data or public contracts.
+Build a directed acyclic graph of independently verifiable outcomes. For each give the input, affected boundary, owner, observable acceptance check, preserved behavior and recovery point. Settle shared interfaces before splitting. Prefer a thin end-to-end change over several layers of unexercised code. Include rollout and rollback when changing stored data or public contracts.
 
 Example: An omitted page size should default to 20. First prove the current behavior for explicit zero. Define absent versus null with the caller, update parsing and exercise both cases through the public endpoint. Keep the previous API contract available for rollback.
 
 Return the plan in chat unless a file is requested or authorized. A design discussion conveys no authority to edit.
+
+
+## Choose the actual concurrency
+
+For each candidate name the artifact, acceptance check, stable inputs, predecessor IDs, reads, exclusive writes, shared resources, estimated relative length and integration owner. Derive prerequisites from actual data flow. Two tasks sharing a read-only interface can proceed together. Two writers editing different files can still conflict through generated outputs, a database or incompatible assumptions.
+
+1. Collapse inseparable changes. Split off a small shared contract if doing so safely frees independent work. Prefer one owner for an unresolved transaction boundary.
+2. Identify tasks with accepted prerequisites. Rank by longest remaining dependent chain, then distinct downstream tasks and relative duration. Use unit weights when estimates are missing. Avoid precise time forecasts without measurements.
+3. Compare expected overlap against setup and verification cost. Choose direct for one coherent change, hybrid for main plus helpers, parallel for independently delegated outputs, hierarchical only for a justified expanded subgraph.
+4. For a substantial plan show task, needs, owner, output/check, what starts together, what waits and why. Keep assignments provisional until resources and model availability are confirmed.
+5. On new evidence add, split or combine queued work. Preserve stable IDs and cumulative attempts for the same problem. Reject cycles. Invalidate changed assumptions and downstream results only. Recalculate after each event.
+
+### Backend example
+
+A service needs an authorization rule, audit events, reporting and a new endpoint. Check who writes the contract, migration, generated client and shared fixtures before assigning.
+
+| Task | Needs | Output and proof |
+| --- | --- | --- |
+| Contract | None | Stable request shape and compatibility example |
+| Reports | None if old schema suffices | Query and parity test |
+| Permissions | Contract | Rule and allow/deny tests |
+| Audit | Contract | Event mapping and deduplication test |
+| Endpoint | Permissions | Request handler and invalid-input check |
+| Integration | Endpoint, audit, reports | Exercise final state together |
+
+Start contract and reports together. Once the contract is accepted, start permissions and audit even if reports are running. When permissions pass, start the endpoint immediately. If permissions and audit both edit one transaction, keep that write with one owner and separate their independent probes instead. If one bug exposes multiple hypotheses, assign distinct falsifiable probes and consolidate the repair with the owner of the first divergence.

@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Agentic Engineering Provider Registry",
+  "type": "object",
+  "required": [
+    "source",
+    "verified",
+    "models",
+    "version",
+    "provider"
+  ],
+  "properties": {
+    "source": {
+      "type": "string",
+      "format": "uri"
+    },
+    "verified": {
+      "type": "string",
+      "format": "date"
+    },
+    "models": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/model"
+      }
+    },
+    "version": {
+      "const": 2
+    },
+    "provider": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "model": {
+      "type": "object",
+      "required": [
+        "id",
+        "aliases",
+        "roles",
+        "efforts",
+        "delegation",
+        "eligibility",
+        "alternatives",
+        "deprecated",
+        "main",
+        "execution"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "scout",
+              "mechanic",
+              "builder",
+              "debugger",
+              "verifier"
+            ]
+          }
+        },
+        "efforts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "delegation": {
+          "type": "boolean"
+        },
+        "eligibility": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "alternatives": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "deprecated": {
+          "type": "boolean"
+        },
+        "main": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "execution": {
+          "enum": [
+            "all",
+            "mechanical",
+            "none"
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

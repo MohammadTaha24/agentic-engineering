@@ -1,4 +1,4 @@
-"""Preview or install Agentic Engineering in one project. Python 3.9+."""
+"""Preview, install or update Agentic Engineering. Python 3.9+."""
 import argparse
 import json
 import os
@@ -115,30 +115,89 @@ def restore(backup):
     return files
 
 
+UPSTREAM = "https://github.com/MohammadTaha24/agentic-engineering.git"
+
+
+def version_tuple(version):
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+        raise ValueError("Invalid release version")
+    return tuple(map(int, version.split(".")))
+
+
+def latest_release():
+    """Read only regular skill blobs from a stable tag. Never run remote code."""
+    with tempfile.TemporaryDirectory() as folder:
+        env = {k:v for k,v in os.environ.items() if k not in
+               ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
+                "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES")}
+        env["GIT_TERMINAL_PROMPT"] = "0"
+
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=folder, env=env, timeout=90)
+
+        git("init", "--bare", "--quiet")
+        refs = git("ls-remote", "--tags", "--refs", UPSTREAM, "refs/tags/v*").decode()
+        tags = re.findall(r"^([0-9a-f]+)\s+refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$", refs, re.M)
+        if not tags:
+            raise ValueError("No stable release found")
+        oid, version = max(tags, key=lambda pair: version_tuple(pair[1]))
+        ref = "refs/tags/v" + version
+        git("fetch", "--quiet", "--depth=1", "--no-tags", UPSTREAM, ref+":"+ref)
+        if git("rev-parse", ref).decode().strip() != oid:
+            raise ValueError("Release tag changed during download")
+        commit = git("rev-parse", ref+"^{commit}").decode().strip()
+        prefix = "skills/agentic-engineering/"
+        files = {}
+        for entry in git("ls-tree", "-rz", commit, "--", prefix).split(b"\0"):
+            if not entry:
+                continue
+            header, name = entry.decode().split("\t", 1)
+            mode, kind, blob = header.split()
+            relative = name[len(prefix):]
+            if (mode not in ("100644", "100755") or kind != "blob" or not name.startswith(prefix)
+                    or any(part in ("", ".", "..") or not re.fullmatch(r"[a-zA-Z0-9_.-]+", part)
+                           for part in relative.split("/"))):
+                raise ValueError("Unsafe entry in release")
+            files[Path(relative)] = git("cat-file", "blob", blob)
+        expected = json.loads(git("show", commit+":package.json.sha256"), object_pairs_hook=unique_object)
+        if (hashes(files) != expected or not files.get(Path("SKILL.md"))
+                or files.get(Path("VERSION"), b"").decode().strip() != version):
+            raise ValueError("Release integrity or version mismatch")
+        print(f"Latest stable release v{version} ({commit})")
+        return files
+
+
 def install(project, host, apply=False, limits=False, action="install"):
     if not project.is_dir():
         raise ValueError("Select an existing project directory")
     if limits and (host != "claude" or action not in ("install","upgrade")):
         raise ValueError("--limits requires Claude install or upgrade")
-    base = project.resolve() / {"claude": ".claude", "codex": ".agents"}[host]
+    # Gemini and Codex consume the shared Agent Skills location. Keep one
+    # receipt there so switching hosts never creates a shadowing duplicate.
+    base = project.resolve() / {"claude": ".claude", "codex": ".agents",
+                                "gemini": ".agents"}[host]
     target = base / "skills" / SOURCE.name
     settings = base / "settings.json"
     receipt = base / ".agentic-engineering.json"
     for path in (base, target.parent, target):
         if path.is_symlink() or (path.exists() and not path.is_dir()):
             raise ValueError(f"Expected a non-symlink directory at {path}")
-    source = manifest(SOURCE)
-    if not source.get(Path("SKILL.md")):
+    source = manifest(SOURCE) if action in ("install", "upgrade") else {}
+    if action in ("install", "upgrade") and not source.get(Path("SKILL.md")):
         raise ValueError("Missing or empty source SKILL.md")
-    if SOURCE == PACKAGE and hashes(source) != json.loads(
+    if source and SOURCE == PACKAGE and hashes(source) != json.loads(
             Path(__file__).with_name("package.json.sha256").read_text()):
         raise ValueError("Source integrity check failed")
     original = regular(receipt)
     record = json.loads(original, object_pairs_hook=unique_object) if original is not None else {}
     if original is not None and (not isinstance(record, dict)
-            or set(record) != {"hashes", "limits", "backup"}
+            or set(record) not in ({"hashes", "limits", "backup"},
+                                   {"hashes", "limits", "backup", "hosts"})
             or not isinstance(record["hashes"], dict)
-            or not isinstance(record["limits"], list)):
+            or not isinstance(record["limits"], list)
+            or ("hosts" in record and (not isinstance(record["hosts"], list)
+                or any(h not in ("codex", "claude", "gemini") for h in record["hosts"])
+                or len(set(record["hosts"])) != len(record["hosts"])) )):
         raise ValueError("Unrecognized receipt. Preserve it for manual review")
     old = manifest(target) if target.exists() else {}
     if record:
@@ -150,18 +209,40 @@ def install(project, host, apply=False, limits=False, action="install"):
         raise ValueError("Missing receipt. Install an identical version first")
     if action == "install" and old and old != source:
         raise ValueError("Use --upgrade for a managed installation")
-    if action in ("upgrade","uninstall") and not old:
+    if action in ("upgrade","update","uninstall") and not old:
         raise ValueError("No installed skill")
+    if action == "update":
+        source = latest_release()
+        current = old.get(Path("VERSION"), b"1.0.0").decode().strip()
+        latest = source[Path("VERSION")].decode().strip()
+        print(f"Installed v{current}")
+        if old == source:
+            print("Already up to date")
+            return
+        if version_tuple(current) >= version_tuple(latest):
+            raise ValueError("Refusing downgrade or same-version replacement")
+        action = "upgrade"
     backup = record.get("backup")
     owned = set(record.get("limits", []))
+    # Receipts written before v2 had no consumer list. A managed .agents
+    # install therefore belongs to Codex until another host registers.
+    hosts = set(record.get("hosts", ["claude" if host == "claude" else "codex"]
+                           if record else []))
+    if action == "uninstall":
+        hosts.discard(host)
+    else:
+        hosts.add(host)
     desired = set(owned)
     files = source
     if action == "uninstall":
-        files, desired = {}, set()
+        # Keep the shared payload while any registered host still consumes it.
+        files = old if hosts else {}
+        desired = set() if host == "claude" else set(owned)
     elif action == "rollback":
         if not backup:
             raise ValueError("No previous installation")
         files, desired = restore(backup), set(backup["limits"])
+        hosts.add(host)
     if not (owned | desired) <= LIMITS.keys() or ((owned or desired) and host != "claude"):
         raise ValueError("Invalid settings ownership")
     raw = merged = None
@@ -183,7 +264,11 @@ def install(project, host, apply=False, limits=False, action="install"):
     if old and (old != files or desired != owned):
         backup = dict(hashes=hashes(old), limits=sorted(owned),
                       files={k.as_posix():base64.b64encode(v).decode() for k,v in old.items()})
-    new = dict(hashes=hashes(files), limits=sorted(desired), backup=backup)
+    new = dict(hashes=hashes(files), limits=sorted(desired), backup=backup,
+               hosts=sorted(hosts))
+    if action == "upgrade" and len(hosts) > 1 and old != files:
+        print("Warning: this upgrade changes the shared skill used by " +
+              ", ".join(sorted(hosts)))
     print(action, target, "receipt and one backup:", receipt)
     if raw != merged:
         print("Update Claude limits and back up existing settings:", settings)
@@ -238,10 +323,10 @@ if __name__ == "__main__":
     where.add_argument("--project", type=Path)
     where.add_argument("--personal", action="store_true")
     operations = parser.add_mutually_exclusive_group()
-    for op in ("upgrade","rollback","uninstall"):
+    for op in ("upgrade","update","rollback","uninstall"):
         operations.add_argument("--"+op, action="store_const", const=op, dest="action")
     parser.set_defaults(action="install")
-    parser.add_argument("--host", choices=["codex","claude"], required=True)
+    parser.add_argument("--host", choices=["codex","claude","gemini"], required=True)
     parser.add_argument("--apply", action="store_true", help="Write changes")
     parser.add_argument("--limits", action="store_true", help="Set Claude depth 3 and concurrency 7")
     args = parser.parse_args()

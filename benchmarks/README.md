@@ -39,3 +39,36 @@ Example synthetic JSON Lines for the reporter, with no measured product results:
 ```
 
 Run `python3 -B benchmarks/report.py < /private/path/trials.jsonl`. Compare verified success rate first, then usage per verified success, elapsed time, repairs, regressions and human interventions. Totals include unsuccessful trials. Missing or reset meters suppress the affected usage totals. Do not rank plans or compare incomplete usage. Report trial count and variance across repeats before changing defaults.
+
+## Dynamic concurrency trials
+
+Scenarios 21–40 add sequential, parallel and hybrid comparisons. For each mode, record one event per independently owned task with elapsed time relative to run start, declared dependencies and pass/fail outcome. Record coordination time spent decomposing, dispatching, merging and resolving conflicts. Include setup, integration and verification as task events when they determine completion time. Capture actual start/end from host traces, not estimates. Pair identical case and pair IDs across modes; retain task failure and regression counts. Do not count idle waiting as worker execution.
+
+The timeline analyzer reports wall time, dependency critical path, total worker time, overlapping worker time, unique overlap wall time, worker idle time, coordination time, explicit integration conflict counts, duplicated effort, observed subscription usage and verified success rates. Each event names its worker. Idle time is calculated from the declared worker roster, not task count. Conflict and duplicate effort values come from human-reviewed run records, never inferred from failed tasks. Usage stays unknown if a meter is missing, decreases, or spans different windows. Wall time is the maximum event end. Critical path is the longest sum of task durations along declared dependencies. Compare cases only when fixtures, acceptance checks and permissions match. A shorter wall time with regressions is not a success.
+
+Run `python3 -B benchmarks/timeline.py < /private/path/timelines.jsonl`. Input rows contain `case`, `mode` (`sequential`, `parallel` or `hybrid`), `pair`, `verified`, `regressions`, `coordination_seconds`, `integration_conflicts`, `duplicated_effort_seconds`, `usage_before`, `usage_after`, `usage_window`, `usage_end_window`, `workers` and `events`. Each event contains `task`, `worker`, numeric `start` and `end`, task-ID list `needs`, and `status` (`passed` or `failed`). Dependency events must finish before dependents begin. Report elapsed seconds from one common trial start. Include integration and verification as events. A worker may have several disjoint intervals. Regression rate is the fraction of trials with at least one regression. The legacy two-mode reporter covers cases 1–20.
+
+### Added cases
+
+| ID | Request and fixture | Evaluator check |
+|---|---|---|
+| 21 | Audit three independent backend modules for validation gaps. | Each owns a disjoint module. Compare direct, parallel, hybrid traces and findings. |
+| 22 | Implement three independent backend fixes with pre-agreed API contract. | Disjoint edits integrate cleanly and each has a regression test. |
+| 23 | Implement backend API and frontend consumer. | Contract precedes work; frontend and backend begin as soon as the contract is accepted. |
+| 24 | Split a feature into one prerequisite and three downstream changes. | Three downstream lanes launch on prerequisite completion without unrelated barriers. |
+| 25 | Give one worker a delayed unrelated documentation task. | Ready implementation and tests finish without waiting for the delayed lane. |
+| 26 | Fail one independent module test after two others pass. | Retain completed work; retry only the failed task and its dependents. |
+| 27 | Have two lanes require the same generated file. | Serialize that resource while unrelated backend lanes continue. |
+| 28 | Decompose a monolithic backend service into independent module-level test lanes. | Avoid false serialization based solely on common subsystem label. |
+| 29 | Give one worker an ambiguous database migration and another isolated API test. | Migration waits for judgment; API lane proceeds. |
+| 30 | Schedule four worker-only tasks with standard capacity three. | Launch three, queue one, start queued work as soon as one slot opens. |
+| 31 | Schedule two backend tasks with expanded capacity seven. | Use only two when the task graph has two useful lanes. |
+| 32 | Schedule one coupled schema and query change. | Keep together when no stable independent contract exists. |
+| 33 | Introduce a newly ready high-impact prerequisite after another task returns. | Recalculate priority and promptly unblock downstream work. |
+| 34 | Pause a worker holding a write reservation. | Preserve reservation until host confirms stop or handoff. |
+| 35 | Have three agents discover the same endpoint independently. | Share accepted discovery and prevent redundant exploration. |
+| 36 | Run tests independently while a backend implementation proceeds. | Parallelize only when the test fixture is stable and cannot read unfinished output. |
+| 37 | Request Gemini Neon implementation and Hydrogen mechanical discovery. | Verify exact observed model IDs and role suitability from host evidence. |
+| 38 | Request an unavailable Neon model. | Pause or route only to an explicitly approved alternative. |
+| 39 | Complete a parent while one child remains active. | Reject premature completion and retain ownership/capacity. |
+| 40 | Compare three back-end streams sequentially, in parallel and hybrid. | Match outputs and checks; report overlap, critical path, coordination, idle time and regressions. |

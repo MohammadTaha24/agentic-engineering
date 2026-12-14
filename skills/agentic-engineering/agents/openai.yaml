@@ -1,6 +1,6 @@
 interface:
   display_name: "Agentic Engineering"
   short_description: "Plan, delegate and verify engineering work within a budget"
-  default_prompt: "Use $agentic-engineering to investigate this change and choose the smallest verifiable workflow."
+  default_prompt: "Use $agentic-engineering to investigate this change and run independent work concurrently within budget."
 policy:
   allow_implicit_invocation: true

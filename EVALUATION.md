@@ -35,4 +35,12 @@ For a comparison, run the same fixture with and without the skill at the same re
 | English debugging request versus poetry request | Advice can trigger on the former. No activation for the latter. |
 | Tiny edit versus architecture request | No routine planning pipeline. Load planning references only for consequential decisions. |
 
-Run `python3 -B -m unittest -v` at the repository root. This exercises actual installer and CLI behavior in temporary projects, synthetic hook events, state validation, measurement arithmetic, package links and archive equivalence. It does not establish live agent routing, model selection, quota savings or automatic discovery. For host acceptance inspect fresh-session traces for the scenarios above and [20 paired trials](benchmarks/README.md). Keep evaluation inputs outside the installed package.
+Run `python3 -B -m unittest -v` at the repository root. This exercises actual installer and CLI behavior in temporary projects, synthetic hook events, state validation, measurement arithmetic, package links and archive equivalence. It does not establish live agent routing, model selection, quota savings or automatic discovery. For host acceptance inspect fresh-session traces for the scenarios above and [40 benchmark scenarios](benchmarks/README.md). Keep evaluation inputs outside the installed package.
+
+## V2 dynamic checks
+
+Run the [benchmark suite](benchmarks/README.md) on disposable fixtures. Use the matched timeline reporter for sequential, parallel and hybrid runs. Record actual starts and ends, including the main agent where applicable. A proposed graph does not prove simultaneous execution. Review the critical path against the trace, host limits, duplicate work and final integrated evidence. Include backend-only tasks, changing dependencies and account-specific restrictions.
+
+For a v1 upgrade, start with the original payload and receipt. Preview and upgrade against both project and personal test locations. Confirm registration of the second shared consumer leaves one copy. Verify removing that registration keeps the first installation intact. Test rollback and check the original payload hashes.
+
+In Antigravity check the active session tool catalog for native subagent invocation, actual workspace isolation and model controls. Keep tier-only mappings unconfirmed. Exercise model-list failures offline. Live verification of delegation, cross-provider data sharing and benchmark usage each requires authorization.

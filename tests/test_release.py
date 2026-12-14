@@ -28,13 +28,13 @@ class Release(unittest.TestCase):
         for ref in (skill/"references").glob("*.md"):
             self.assertIn("references/"+ref.name,router)
         self.assertIn("$agentic-engineering",(skill/"agents/openai.yaml").read_text())
-        self.assertEqual(len(re.findall(r"^\| \d+ \|",(ROOT/"benchmarks/README.md").read_text(),re.M)),20)
+        self.assertEqual(len(re.findall(r"^\| \d+ \|",(ROOT/"benchmarks/README.md").read_text(),re.M)),40)
         self.assertFalse(any("third_party" in str(p) for p in install.manifest(skill)))
         self.assertTrue((ROOT/"LICENSE").read_text().startswith("MIT License"))
 
     def test_personal(self):
         with tempfile.TemporaryDirectory() as folder:
-            for host, base in (("claude",".claude"),("codex",".agents")):
+            for host, base in (("claude",".claude"),("codex",".agents"),("gemini",".agents")):
                 cmd=[sys.executable,"-B",str(ROOT/"install.py"),"--personal","--host",host]
                 env=dict(os.environ,HOME=folder,USERPROFILE=folder)
                 dest=Path(folder)/base/"skills"/install.SOURCE.name

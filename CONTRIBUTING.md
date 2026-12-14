@@ -13,3 +13,11 @@ git diff --check
 ```
 
 For source updates use [the inventory process](docs/capabilities.md). Propose changes with evidence, supported versions, compatibility impact and rollback instructions. Obtain authorization before publishing or running paid trials.
+
+## Provider updates
+
+Review each provider file against [the registry schema](skills/agentic-engineering/models/registry.schema.json) and its linked official documentation. Update the verification date, supported roles, main execution policy and effort variants. A listed model does not imply subscription eligibility. Keep automatic alternatives empty unless reviewed. Test missing, deprecated, mismatched and newly introduced variants. Run the offline compatibility audit and refresh the package manifest after the final registry edit.
+
+## Publishing stable updates
+
+Bump `skills/agentic-engineering/VERSION` using numeric major.minor.patch and regenerate the manifest before testing. After explicit release authorization, publish the tested commit with a matching immutable `vMAJOR.MINOR.PATCH` Git tag. The updater ignores other tag formats. Never move a published tag. Use a new patch version for corrections. Verify a preview against a disposable older installation after publishing.

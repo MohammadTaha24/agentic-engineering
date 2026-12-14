@@ -1,11 +1,11 @@
 ---
 name: agentic-engineering
-description: Plan, implement, debug, review or resume engineering changes in Claude Code or Codex. Use for explicit orchestration, model routing, subscription limits, parallel work or engineering tasks with meaningful dependencies or tradeoffs. Skip unrelated conversation.
+description: Plan, implement, debug, review or resume engineering changes in Claude Code, Codex or Google Antigravity. Use for multi-part changes, independent backend streams, explicit orchestration, model routing, subscription limits, parallel work or engineering tasks with meaningful dependencies or tradeoffs. Skip unrelated conversation.
 ---
 
 # Agentic engineering
 
-Keep one owner accountable for the result. Choose the smallest workflow that can demonstrate correctness. Skip ceremonial planning, duplicate exploration and routine reviewer calls.
+Keep one owner accountable for the result. Within permissions, prioritize verified correctness, then elapsed time within budget, subscription efficiency, context efficiency and recovery. Keep trivial work direct when permitted.
 
 ## Identify the job
 
@@ -23,21 +23,24 @@ Use trusted host information. Recheck after a model change or resume. A plan nam
 | Active session | Execution policy |
 | --- | --- |
 | Claude Opus | Inspect via read-only tools, design, decide and assess evidence. Delegate every write, shell command, build, test and executable check. If no permitted worker exists, return a precise blocker and plan. |
-| Claude Sonnet | Execute local or coupled work directly. Delegate when the split below pays off. |
-| Codex with known active model | Execute directly by default. Use only approved, included workers of known equal or lower cost when permitted. If worker cost or control is unclear, stay local. |
+| Claude Sonnet | Execute directly and delegate independent work concurrently. |
+| Codex with known active model | Prefer hybrid execution. Use only approved, included workers of known equal or lower cost when permitted. If worker cost or control is unclear, stay local. |
+| Gemini | Use [Antigravity routing](references/gemini.md). Neon plans and implements. Hydrogen handles bounded lookup, mechanical edits and routine checks. |
 | Unknown or unsupported main | Answer or inspect read-only. Request the missing session information before execution. |
 
 In both Claude modes explicitly pin every worker at every depth to sonnet or haiku. No Opus or Fable workers, automatic main switches, inherited premium models, paid credits or API fallback.
 
-## Decide whether to split
+## Plan and dispatch dynamically
 
-Assume **standard** on a $20-class personal subscription such as Claude Pro or ChatGPT Plus, including when the plan is unknown. Use **lean** for free, near-limit or economy requests. Use **expanded** only with explicit opt-in and headroom. Never infer remaining quota. Preserve enough capacity to check the result.
+For every nontrivial request, assess [decomposition](references/planning.md) before implementation. Identify independent outputs, acceptance checks, prerequisites, resources and the critical path. Split by actual dependencies. Multiple backend tasks in one module may run together. Never assign a fixed number per discipline or split one coupled change to fill slots.
 
-Start with zero helpers when direct execution is permitted, otherwise one. Honor delegation restrictions. Before adding a worker identify a concrete benefit (isolating noisy context, independent progress or testing a specific risk), a stable input and a separately checkable output. Keep sequential work together. If only one action is ready, skip fan-out.
+**Launch eligible independent work concurrently using native subagents when allowed.** Read [coordination](references/coordination.md) before dispatch. Reserve slots first. Prefer hybrid execution: keep one useful stream on a capable main and start the others together before waiting. Use parallel workers when the main directs. Keep one owner for coupled work. If independent work runs serially, explain the specific constraint. For plan-only requests show the proposed split without launching implementation.
 
-For ambiguous routing use [model selection](references/routing.md). For plan or quota changes use [subscription rules](references/subscriptions.md). Weigh complexity, ambiguity, consequences, context size and verification cost against dispatch overhead.
+Standard defaults to Claude Pro, ChatGPT Plus, Google AI Pro and unknown plans. Aim for 2–3 useful helpers, maximum three. Lean permits 0–1. Expanded requires opt-in and headroom, typically 3–5, maximum seven. Count descendants and pending launches, excluding main. Respect tighter host limits and [subscription constraints](references/subscriptions.md). Reserve capacity for verification.
 
-Read [coordination](references/coordination.md) before dispatch. For nontrivial work select only the relevant [engineering procedure](references/engineering.md). Revisit routing when new evidence changes risk, scope, identity or available capacity.
+On every result, failure, new discovery or change in scope, update ownership and evidence. Recompute the ready set. Immediately start newly unblocked tasks without waiting for unrelated workers. Continue productive work until only blocked tasks remain. Preserve accepted independent results. Reconcile uncertain owners before reassignment.
+
+Use [model selection](references/routing.md) for ambiguous routes. Cross-provider dispatch is off by default and requires separate approval for context sharing and quota. The optional Python tools advise only. Apply these rules even without scripts.
 
 ## Load only what applies
 

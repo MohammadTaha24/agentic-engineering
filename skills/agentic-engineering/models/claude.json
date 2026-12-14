@@ -1,0 +1,74 @@
+{
+  "version": 2,
+  "provider": "claude",
+  "source": "https://docs.anthropic.com/en/docs/claude-code/sub-agents",
+  "verified": "2026-12-14",
+  "models": [
+    {
+      "id": "opus",
+      "aliases": [
+        "opus"
+      ],
+      "roles": [],
+      "efforts": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "delegation": true,
+      "eligibility": [
+        "Claude plan/model availability varies"
+      ],
+      "alternatives": [],
+      "deprecated": false,
+      "main": "opus",
+      "execution": "none"
+    },
+    {
+      "id": "sonnet",
+      "aliases": [
+        "sonnet"
+      ],
+      "roles": [
+        "builder",
+        "debugger",
+        "verifier"
+      ],
+      "efforts": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "delegation": true,
+      "eligibility": [
+        "Claude plan/model availability varies"
+      ],
+      "alternatives": [],
+      "deprecated": false,
+      "main": "sonnet",
+      "execution": "all"
+    },
+    {
+      "id": "haiku",
+      "aliases": [
+        "haiku"
+      ],
+      "roles": [
+        "scout",
+        "mechanic"
+      ],
+      "efforts": [
+        "low",
+        "medium"
+      ],
+      "delegation": false,
+      "eligibility": [
+        "Claude plan/model availability varies"
+      ],
+      "alternatives": [],
+      "deprecated": false,
+      "main": null,
+      "execution": "none"
+    }
+  ]
+}

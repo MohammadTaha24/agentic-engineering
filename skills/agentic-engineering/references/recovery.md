@@ -54,3 +54,31 @@ The tasks map holds worker records. Use stable task IDs, owner handles or reserv
 Use Claude family labels, or for Codex pass --approved ID once per explicitly permitted included worker model on every invocation. A missing observed identity is null. Keep mismatches blocked. For accepted changes supply fingerprints mapping each relevant project input to its SHA-256, plus evidence such as `[{"check":"parser","exit":0,"artifact":"run-17"}]`. Independently inspect the referenced outputs and environment. Mark changed results and their dependents stale before saving. For non-file work retain the host evidence outside this optional file validator.
 
 Use a companion private host note for the human-readable goal, revision, decisions, timestamps, environment, effort, observed usage and remaining actions. Save only opaque identifiers in the structured record. Counters are cumulative. The validator rejects dropped tasks and reduced counts. It cannot verify host truth, detect a renamed strategy, cancel a worker, or enforce cross-process limits. If state cannot be validated, preserve the last good snapshot, reconcile live work and use the chat handoff.
+
+## Version 2 scheduling
+
+The example above is the legacy v1 format. Existing v1 files remain readable. To use the optional [scheduler](../scripts/scheduler.py), migrate to a **new** private path. The original stays untouched. Example from the skill directory:
+
+```sh
+python3 -B scripts/checkpoint.py migrate OLD --output NEW --root /project
+python3 -B scripts/scheduler.py NEW --root /project --cap 3
+python3 -B scripts/checkpoint.py check NEW --root /project
+```
+
+Migration sets top-level `version` to 2. It preserves IDs, owners, dependencies, evidence, unresolved effects and counters. Replace the migrated goal and check placeholders with private note IDs. Add these fields to each task when starting a new v2 snapshot:
+
+| Field | Meaning |
+| --- | --- |
+| goal, check | Opaque objective and acceptance references. Keep prose in the authorized private brief. |
+| weight | Positive relative duration, default 1. Use remaining work for active tasks. |
+| context | small, medium or large |
+| effort | default when unsupported, otherwise a reviewed effort label |
+| executor | auto for flexible queued work, main or worker for a specific assignment |
+
+An owner is a stable unique assignment ID. Map it to a host handle in the private note. Give independent tasks distinct IDs even in the same backend. For auto tasks specify the candidate worker model or null for main only. Use worker for required independent verification. Use exact approved Gemini worker IDs such as gemini-4-hydrogen-low and the same effort suffix. Use neon or hydrogen for the active Gemini main. Pass `--approved MODEL` for each approved Codex or Gemini worker on all commands. Never assume an unobserved Gemini worker completed under the requested identity. Reconcile before marking returned.
+
+The scheduler reads the private file without writing or dispatching. It uses [dependency analysis](../scripts/dependencies.py) and [provider eligibility](../scripts/providers.py). Its ready map contains proposed patches keyed by task ID. Apply every patch to the corresponding task in the full snapshot, verify the selected effort and permissions, then pipe the updated JSON to `checkpoint.py save NEW` with the same root and approvals **before** launching anything. Recheck the host after interruptions. Only confirmed reservations become running. Re-run after every material change. The plan is advisory and can be superseded by new host evidence.
+
+The optional cap is a total helper limit including currently active helpers. Lower it during quota pressure without dropping existing owners. Keep the original profile until active work fits a reduced profile. Freeze all work separately if quota is exhausted. Waiting includes tasks pending capacity, input acceptance or resources. Blocked includes failed prerequisites, unavailable models and unresolved effects. A critical path is a relative estimate over dependencies, excluding known failed branches. It cannot predict resource contention or host latency.
+
+When an input changes, reconcile handles and use `python3 -B scripts/checkpoint.py invalidate NEW --changed TASK --root /project` with permission. Repeat --changed for additional roots. Accepted or returned dependent outputs become stale. Affected live work becomes stopping and keeps its slots. Send cancellation through the host and confirm termination, inspect effects and record a terminal state before requeueing. Never reset attempt counts. Replace stale evidence before accepting new results.

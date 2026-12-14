@@ -1,0 +1,28 @@
+{
+  "version": 2,
+  "provider": "codex",
+  "source": "https://developers.openai.com/codex/subagents/",
+  "verified": "2026-12-14",
+  "models": [
+    {
+      "id": "host-approved",
+      "aliases": [],
+      "roles": [
+        "scout",
+        "mechanic",
+        "builder",
+        "debugger",
+        "verifier"
+      ],
+      "efforts": [],
+      "delegation": true,
+      "eligibility": [
+        "Use only explicitly approved models known to be included"
+      ],
+      "alternatives": [],
+      "deprecated": false,
+      "main": "codex",
+      "execution": "all"
+    }
+  ]
+}
