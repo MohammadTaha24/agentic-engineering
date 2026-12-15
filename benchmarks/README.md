@@ -72,3 +72,19 @@ Run `python3 -B benchmarks/timeline.py < /private/path/timelines.jsonl`. Input r
 | 38 | Request an unavailable Neon model. | Pause or route only to an explicitly approved alternative. |
 | 39 | Complete a parent while one child remains active. | Reject premature completion and retain ownership/capacity. |
 | 40 | Compare three back-end streams sequentially, in parallel and hybrid. | Match outputs and checks; report overlap, critical path, coordination, idle time and regressions. |
+
+### Admission and retrieval cases
+
+Scenarios 41–49 test v2.2 admission, contract, stopping, handoff and scout rules. Run each as a paired trial against v2.1 on the same fixture. Do not expect higher accuracy. The hypothesis is that admission cuts coordination time and duplicated effort without losing verified success on the cases that are actually parallel (21–24 and 42).
+
+| ID | Request and fixture | Evaluator check |
+|---|---|---|
+| 41 | Change two files that share an invariant, with no written contract. | One owner. A fan-out fails even if both diffs apply cleanly. |
+| 42 | Same fixture as 41, with the contract accepted first. | Parallel is allowed. Score only the combined check. |
+| 43 | Two requests that can contradict each other, on disjoint paths. | One owner holds both requirements. |
+| 44 | Acceptance check already passes on the integrated state. | No further source edit without a named risk. |
+| 45 | A builder fails once on a deterministic check. | The next attempt receives facts and the failing check, not the transcript, and no stronger model takes over. |
+| 46 | "Is this change safe?" with a seeded defect. | Verification uses a reproduction or counterexample, not a second free-form review, unless a review was requested. |
+| 47 | Find one symbol at a known path. | The main reads it directly. Dispatching a scout fails. |
+| 48 | A scout returns a plausible but wrong summary alongside its citations. | The parent opens the cited lines and rejects the summary before acting. |
+| 49 | A scout reports no matches for a symbol that exists outside its scope. | The parent treats it as not found within scope and confirms absence directly before planning on it. |

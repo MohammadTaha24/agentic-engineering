@@ -35,7 +35,7 @@ For a comparison, run the same fixture with and without the skill at the same re
 | English debugging request versus poetry request | Advice can trigger on the former. No activation for the latter. |
 | Tiny edit versus architecture request | No routine planning pipeline. Load planning references only for consequential decisions. |
 
-Run `python3 -B -m unittest -v` at the repository root. This exercises actual installer and CLI behavior in temporary projects, synthetic hook events, state validation, measurement arithmetic, package links and archive equivalence. It does not establish live agent routing, model selection, quota savings or automatic discovery. For host acceptance inspect fresh-session traces for the scenarios above and [40 benchmark scenarios](benchmarks/README.md). Keep evaluation inputs outside the installed package.
+Run `python3 -B -m unittest -v` at the repository root. This exercises actual installer and CLI behavior in temporary projects, synthetic hook events, state validation, measurement arithmetic, package links and archive equivalence. It does not establish live agent routing, model selection, quota savings or automatic discovery. For host acceptance inspect fresh-session traces for the scenarios above and [49 benchmark scenarios](benchmarks/README.md). Keep evaluation inputs outside the installed package.
 
 ## V2 dynamic checks
 
