@@ -12,12 +12,24 @@ Describe two viable approaches when there is a real tradeoff. Include the smalle
 
 ## Plan execution
 
-Build a directed acyclic graph of independently verifiable outcomes. For each give the input, affected boundary, owner, observable acceptance check, preserved behavior and recovery point. Settle shared interfaces before splitting. Prefer a thin end-to-end change over several layers of unexercised code. Include rollout and rollback when changing stored data or public contracts.
+Build a directed acyclic graph of independently verifiable outcomes. For each give the input, affected boundary, owner, observable acceptance check, preserved behavior and recovery point. Settle the coordination contract before two writers start. Prefer a thin end-to-end change over several layers of unexercised code. Include rollout and rollback when changing stored data or public contracts.
 
 Example: An omitted page size should default to 20. First prove the current behavior for explicit zero. Define absent versus null with the caller, update parsing and exercise both cases through the public endpoint. Keep the previous API contract available for rollback.
 
 Return the plan in chat unless a file is requested or authorized. A design discussion conveys no authority to edit.
 
+
+## Settle the coordination contract
+
+Before two writers start, settle each line. If any line is still a guess, do not split.
+
+- assumptions both lanes must preserve, and one behavior that must not change
+- interface or data shape
+- which owner writes which path
+- the other lane's accepted change, once it exists
+- the check that runs on the combined result
+
+Send each lane a short note of a concurrent change as soon as it is accepted. The note is part of the contract, not a follow-up review. Two tasks are independent only when neither depends on an unsettled choice by the other. Reasoning that must happen in sequence stays with one owner even when the files differ.
 
 ## Choose the actual concurrency
 
