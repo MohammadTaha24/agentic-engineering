@@ -24,6 +24,6 @@ Use `--project PATH` instead of `--personal` for a project installation. The fir
 
 Existing unmanaged matching copies can be registered by installing the identical package. A differing managed copy must be upgraded explicitly. Modified managed files or settings cause the operation to stop for manual reconciliation. Use one installer operation at a time. The receipt is shared across Codex and Gemini, so do not manually edit its host list.
 
-The installer does not configure Gemini models, enable agents, select an account, or launch Antigravity. Use `agy models` to inspect account-available model identifiers. The skill instructions describe Neon and Hydrogen responsibilities separately.
+The installer does not configure Gemini models, enable agents, select an account, or launch Antigravity. Use `agy models` to inspect account-available model identifiers. The skill instructions describe Neon and Hydrogen responsibilities separately and include a read-only `scout` subagent definition to create in `.agents/agents/`.
 
 Claude installations can set subscription limit profiles. `lean` uses concurrency/depth 2/1, `standard` 10/2, and `expanded` 25/3. For example, `--limits-profile standard --apply` updates only installer-owned values and fills a setting only when that setting is absent. Existing unowned values are preserved. The legacy `--limits` switch retains its original 7/3 values. Profile changes can be rolled back with `--rollback`.

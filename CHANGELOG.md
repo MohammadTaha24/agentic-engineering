@@ -2,6 +2,14 @@
 
 Each release lists behavior changes separately from fixes. A behavior change alters what an agent following the skill will do. `install.py --update` prints the entries between the installed version and the target before anything is applied.
 
+## 2.2.1 - 2026-12-15
+
+### Behavior changes
+
+- A repo-wide sweep for unknown callers, mutators or usages is never skipped. Naming one or two starting files does not make it a direct read. If no scout can launch, the main runs the sweep or reports it as not done.
+- A scout may launch when read-only is enforced even if its model cannot be pinned. The model is labelled unknown and counted as a lightweight slot. Unknown identity now pauses writing lanes only.
+- Antigravity: `invoke_subagent` has no model argument, so the skill no longer asks for an ID pin there. It includes a read-only `scout` subagent definition and tells the agent to read the resolved model from the Agent Manager.
+
 ## 2.2.0 - 2026-12-15
 
 ### Behavior changes

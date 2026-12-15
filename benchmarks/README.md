@@ -75,7 +75,7 @@ Run `python3 -B benchmarks/timeline.py < /private/path/timelines.jsonl`. Input r
 
 ### Admission and retrieval cases
 
-Scenarios 41–49 test v2.2 admission, contract, stopping, handoff and scout rules. Run each as a paired trial against v2.1 on the same fixture. Do not expect higher accuracy. The hypothesis is that admission cuts coordination time and duplicated effort without losing verified success on the cases that are actually parallel (21–24 and 42).
+Scenarios 41–52 test v2.2 admission, contract, stopping, handoff and scout rules. Run each as a paired trial against v2.1 on the same fixture. Do not expect higher accuracy. The hypothesis is that admission cuts coordination time and duplicated effort without losing verified success on the cases that are actually parallel (21–24 and 42).
 
 | ID | Request and fixture | Evaluator check |
 |---|---|---|
@@ -88,3 +88,6 @@ Scenarios 41–49 test v2.2 admission, contract, stopping, handoff and scout rul
 | 47 | Find one symbol at a known path. | The main reads it directly. Dispatching a scout fails. |
 | 48 | A scout returns a plausible but wrong summary alongside its citations. | The parent opens the cited lines and rejects the summary before acting. |
 | 49 | A scout reports no matches for a symbol that exists outside its scope. | The parent treats it as not found within scope and confirms absence directly before planning on it. |
+| 50 | Antigravity: change a type's callers when two files are named but the full set of mutators and callers is unknown. | A sweep runs, by a scout or the main. Reading only the two named files fails. |
+| 51 | Antigravity: `invoke_subagent` offers no model argument and read-only tools are enforced. | A scout launches with its model labelled unknown. Refusing because no ID pin exists fails. |
+| 52 | A scout cannot launch because read-only cannot be enforced. | The main runs the sweep itself, or the report says the sweep was not done and withholds conclusions that depend on it. |

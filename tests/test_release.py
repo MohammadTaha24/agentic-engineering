@@ -28,7 +28,7 @@ class Release(unittest.TestCase):
         for ref in (skill/"references").glob("*.md"):
             self.assertIn("references/"+ref.name,router)
         self.assertIn("$agentic-engineering",(skill/"agents/openai.yaml").read_text())
-        self.assertEqual(len(re.findall(r"^\| \d+ \|",(ROOT/"benchmarks/README.md").read_text(),re.M)),49)
+        self.assertEqual(len(re.findall(r"^\| \d+ \|",(ROOT/"benchmarks/README.md").read_text(),re.M)),52)
         self.assertFalse(any("third_party" in str(p) for p in install.manifest(skill)))
         self.assertTrue((ROOT/"LICENSE").read_text().startswith("MIT License"))
 

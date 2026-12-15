@@ -11,7 +11,23 @@ Use Google's Antigravity App or Antigravity CLI (`agy`). Confirm the installed C
 | Discovery, including during planning, and mechanical work | Gemini 4 Hydrogen | Low |
 | Routine checks | Gemini 4 Hydrogen | Medium |
 
-Neon is the preferred planner and implementer. Antigravity Orchestrator may select a different executor. Inspect its planner/executor settings and do not assume an Orchestrator selection satisfies the Neon policy. Pin an available explicit model and effort where the host supports them. Recheck the resolved identity when observable. Unknown identity pauses that worker lane. Subagents imported from another host can lose their model field. Re-pin after migration and treat the old pin as lost until the host shows the resolved model.
+Neon is the preferred planner and implementer. Antigravity Orchestrator may select a different executor. Inspect its planner/executor settings and do not assume an Orchestrator selection satisfies the Neon policy. Pin an available explicit model and effort where the host supports them. Recheck the resolved identity when observable. Unknown identity pauses a writing lane. A read-only scout with enforced tool limits may continue with its model labelled unknown. Subagents imported from another host can lose their model field. Re-pin after migration and treat the old pin as lost until the host shows the resolved model.
+
+## Dispatch on Antigravity
+
+`invoke_subagent` takes no model argument. The model comes from the subagent definition's `model` field, which accepts `inherit`, `flash` or `pro`. Full IDs such as `gemini-4-hydrogen-low` are not documented for subagents, so never treat a missing ID pin as a reason to skip a scout or stop. Pin through a definition, or name the model in a `/swarm` prompt, then read the resolved model from the Agent Manager (`/agents`) and label it observed or unknown. A tier name does not prove Hydrogen.
+
+Define the scout once, in `.agents/agents/scout.md` for a workspace or `~/.gemini/config/agents/scout.md` globally:
+
+    ---
+    name: scout
+    description: Read-only retrieval. Returns path:line excerpts, queries and misses, never conclusions.
+    model: flash
+    commandExecutionPolicy: off
+    ---
+    Search and read only. Never edit files. Return the path:line hits with short verbatim excerpts, the exact queries and scopes, what was searched and not found, and counts.
+
+Add a `tools` list of only the read tools in the active catalog. A misspelled tool name can hang the subagent, and the definition has no documented read-only flag, so check the catalog first and treat the body text as advice. Subagents inherit the parent's permissions. If the tool list cannot be made read-only, run the sweep directly.
 
 ## Concurrency
 

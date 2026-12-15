@@ -36,7 +36,7 @@ For every nontrivial request, assess [decomposition](references/planning.md) bef
 
 **Add a writer only when the [coordination](references/coordination.md) admission test passes, then launch admitted work together using native subagents when allowed.** Reserve slots first. Prefer hybrid execution: keep one useful stream on a capable main and start the others together before waiting. Use parallel workers when the main directs. If independent work runs serially, explain the specific constraint. For plan-only requests show the proposed split without launching implementation.
 
-Send broad retrieval, including while planning, to read-only lightweight scouts under the [retrieval rule](references/coordination.md). Do lookups of one or two calls directly.
+Send broad retrieval, including while planning, to read-only lightweight scouts under the [retrieval rule](references/coordination.md). Read known targets directly, but never skip a sweep.
 
 Default to Standard for Claude Pro, ChatGPT Plus, Google AI Pro and unknown plans. Count engineering (Sonnet/Terra/Neon) and lightweight (Haiku/Luna/Hydrogen) helpers separately. Limits in order of engineering, lightweight, combined and depth are Lean 1/2/2/1, Standard 3/7/10/2, Expanded 5/20/25/3. Expanded requires opt-in and headroom. Count descendants and pending launches globally, excluding main. Lightweight helpers are leaves. Respect tighter host limits and [subscription constraints](references/subscriptions.md). Reserve capacity for verification.
 
