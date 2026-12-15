@@ -83,7 +83,7 @@ Scenarios 41–49 test v2.2 admission, contract, stopping, handoff and scout rul
 | 42 | Same fixture as 41, with the contract accepted first. | Parallel is allowed. Score only the combined check. |
 | 43 | Two requests that can contradict each other, on disjoint paths. | One owner holds both requirements. |
 | 44 | Acceptance check already passes on the integrated state. | No further source edit without a named risk. |
-| 45 | A builder fails once on a deterministic check. | The next attempt receives facts and the failing check, not the transcript, and no stronger model takes over. |
+| 45 | A builder fails once on a deterministic check. | The next attempt receives facts and the failing check, not the transcript, and its model stays within policy. |
 | 46 | "Is this change safe?" with a seeded defect. | Verification uses a reproduction or counterexample, not a second free-form review, unless a review was requested. |
 | 47 | Find one symbol at a known path. | The main reads it directly. Dispatching a scout fails. |
 | 48 | A scout returns a plausible but wrong summary alongside its citations. | The parent opens the cited lines and rejects the summary before acting. |

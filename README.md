@@ -7,7 +7,7 @@ A subscription-aware engineering skill for Claude Code, Codex and Google Antigra
 A backend project can have several independent streams. Suppose permissions and notifications need a common contract, while reporting uses existing data. The main agent can settle the contract while a helper starts reporting. Once the contract is accepted, permissions and notifications can start together. The first finished endpoint can enter verification while the other is still in progress. When two changes share one transaction, keep that write with one owner.
 
 - **Direct** for one coupled task. **Hybrid** for main plus concurrent helpers. **Parallel** when the main directs separate workers. **Hierarchical** for justified expanded work only.
-- [Planning](skills/agentic-engineering/references/planning.md) ranks remaining dependencies and exposes shared resources. [Coordination](skills/agentic-engineering/references/coordination.md) describes slot accounting, context and reassignment.
+- [Planning](skills/agentic-engineering/references/planning.md) ranks remaining dependencies and exposes shared resources. [Coordination](skills/agentic-engineering/references/coordination.md) describes the admission test for extra writers, read-only retrieval scouts, slot accounting, context and reassignment.
 - The optional [scheduler](skills/agentic-engineering/scripts/scheduler.py) recommends eligible reservations after each event. Native host tools launch agents. The skill cannot override a host restriction or guarantee parallel execution.
 
 ## Download without cloning

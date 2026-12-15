@@ -40,7 +40,7 @@ Send broad retrieval, including while planning, to read-only lightweight scouts 
 
 Default to Standard for Claude Pro, ChatGPT Plus, Google AI Pro and unknown plans. Count engineering (Sonnet/Terra/Neon) and lightweight (Haiku/Luna/Hydrogen) helpers separately. Limits in order of engineering, lightweight, combined and depth are Lean 1/2/2/1, Standard 3/7/10/2, Expanded 5/20/25/3. Expanded requires opt-in and headroom. Count descendants and pending launches globally, excluding main. Lightweight helpers are leaves. Respect tighter host limits and [subscription constraints](references/subscriptions.md). Reserve capacity for verification.
 
-On every result, failure, new discovery or change in scope, update ownership and evidence. Recompute the ready set. Immediately start newly unblocked tasks without waiting for unrelated workers. Continue productive work until only blocked tasks remain. Preserve accepted independent results. Reconcile uncertain owners before reassignment.
+On every result, failure, new discovery or change in scope, update ownership and evidence. Recompute the ready set. Immediately start newly unblocked admitted tasks without waiting for unrelated workers. Continue productive work until only blocked tasks remain. Preserve accepted independent results. Reconcile uncertain owners before reassignment.
 
 Use [model selection](references/routing.md) for ambiguous routes. Cross-provider dispatch is off by default and requires separate approval for context sharing and quota. The optional Python tools advise only. Apply these rules even without scripts.
 
