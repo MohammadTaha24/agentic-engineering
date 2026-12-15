@@ -1,5 +1,8 @@
 """Exercise Git release updates against a disposable, offline repository."""
+import contextlib
+import io
 import json
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -9,7 +12,7 @@ from unittest.mock import patch
 import install
 
 
-class Updates(unittest.TestCase):
+class Fixture(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -41,6 +44,8 @@ class Updates(unittest.TestCase):
         self.git("commit","-qm",version)
         self.git("tag","v"+version)
 
+
+class Updates(Fixture):
     def test_preview_apply_and_rollback(self):
         self.release("2.9.0")
         self.release("2.10.0")
@@ -162,7 +167,123 @@ class LimitProfiles(unittest.TestCase):
     def test_profile_on_current_release(self, preflight):
         (self.source/"VERSION").write_text("2.1.0")
         self.apply("lean")
-        with patch.object(install,"latest_release",return_value=install.manifest(self.source)):
+        with patch.object(install,"latest_release",return_value=dict(
+                files=install.manifest(self.source),version="2.1.0",commit="a"*40,changelog=None)):
             self.apply("standard","update")
         settings=json.loads((self.base/"settings.json").read_text())
         self.assertEqual(settings["env"],install.LIMIT_PROFILES["standard"])
+
+
+class Pinning(Fixture):
+    def receipt(self):
+        return json.loads((self.root/".agents/.agentic-engineering.json").read_text())
+
+    def run_check(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = install.check(self.root, "codex")
+        return code, out.getvalue()
+
+    def test_check_states(self):
+        self.assertEqual(self.run_check(), (0, "Installed v2.0.0 is current.\n"))
+        self.release("2.2.0")
+        self.assertEqual(self.run_check(), (10, "Installed v2.0.0, latest v2.2.0. Run --update to preview.\n"))
+        self.assertEqual((self.target/"VERSION").read_text(), "2.0.0")
+        self.assertFalse((self.root/".agents/.agentic-engineering.json").read_text().count("release"))
+
+    def test_check_not_installed_and_git_failure(self):
+        other = self.root/"other"
+        other.mkdir()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(install.check(other, "codex"), 1)
+        self.assertEqual(out.getvalue(), "Not installed\n")
+        with patch.object(install, "UPSTREAM", (self.root/"missing").as_uri()), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(install.check(self.root, "codex"), 1)
+        self.assertIn("Update check failed", err.getvalue())
+
+    def test_preview_summary_and_changelog_range(self):
+        (self.repo/"CHANGELOG.md").write_text(
+            "# Log\n\n## 2.2.0 - 2026-02-01\nnew thing\n\n## 2.1.0\nmiddle\n\n## 2.0.0 - 2026-01-01\nold\n")
+        (self.source/"extra.md").write_text("x")
+        self.release("2.1.0")
+        (self.source/"SKILL.md").write_text("changed")
+        (self.source/"extra.md").unlink()
+        (self.source/"added.md").write_text("y")
+        self.release("2.2.0")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            install.install(self.root, "codex", action="update")
+        text = out.getvalue()
+        self.assertIn("~ SKILL.md\n", text)
+        self.assertIn("~ VERSION\n", text)
+        self.assertIn("+ added.md\n", text)
+        self.assertNotIn("extra.md", text)  # added then removed across the two releases
+        self.assertIn("new thing", text)
+        self.assertIn("middle", text)
+        self.assertNotIn("\nold", text)
+        self.assertEqual((self.target/"VERSION").read_text(), "2.0.0")
+
+    def test_receipt_records_release_and_moved_tag_refused(self):
+        self.release("2.1.0")
+        install.install(self.root, "codex", True, action="update")
+        commit = subprocess.run(["git", "rev-parse", "v2.1.0^{commit}"], cwd=self.repo, check=True,
+                                capture_output=True, text=True).stdout.strip()
+        rec = self.receipt()
+        self.assertEqual(rec["release"], {"version": "2.1.0", "commit": commit})
+        self.assertEqual(rec["seen"], {"2.1.0": commit})
+        self.git("commit", "--allow-empty", "-qm", "moved")
+        self.git("tag", "-f", "v2.1.0")
+        before = (self.target/"VERSION").read_text()
+        with self.assertRaisesRegex(ValueError, "moved"):
+            install.install(self.root, "codex", True, action="update")
+        self.assertEqual((self.target/"VERSION").read_text(), before)
+        self.assertEqual(self.receipt(), rec)
+
+    def test_rollback_drops_release_keeps_seen(self):
+        self.release("2.1.0")
+        install.install(self.root, "codex", True, action="update")
+        install.install(self.root, "codex", True, action="rollback")
+        rec = self.receipt()
+        self.assertNotIn("release", rec)
+        self.assertIn("2.1.0", rec["seen"])
+
+    def test_old_and_bad_receipts(self):
+        path = self.root/".agents/.agentic-engineering.json"
+        rec = json.loads(path.read_text())
+        self.assertNotIn("release", rec)
+        install.install(self.root, "codex", action="upgrade")  # old shape still loads
+        for bad in ({"release": {"version": "2.0.0"}}, {"release": {"version": "2.0.0", "commit": "zz"}},
+                    {"seen": {"2.0.0": "short"}}, {"release": []}, {"extra": 1}):
+            path.write_text(json.dumps({**rec, **bad}))
+            with self.assertRaisesRegex(ValueError, "Unrecognized receipt"):
+                install.install(self.root, "codex", action="upgrade")
+        path.write_text(json.dumps({**rec, "release": {"version": "2.0.0", "commit": "a"*40}}))
+        install.install(self.root, "codex", action="upgrade")
+
+    def test_signers_require_remote_action(self):
+        with self.assertRaises(ValueError):
+            install.install(self.root, "codex", action="upgrade", allowed_signers="x")
+
+
+@unittest.skipUnless(shutil.which("ssh-keygen"), "ssh-keygen unavailable")
+class Signing(Fixture):
+    def test_signed_passes_unsigned_and_lightweight_fail(self):
+        key = self.root/"key"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)], check=True)
+        pub = key.with_suffix(".pub").read_text().split()
+        signers = self.root/"allowed_signers"
+        signers.write_text(f"test@example.invalid {pub[0]} {pub[1]}\n")
+        self.release("2.1.0")  # lightweight tag
+        with self.assertRaisesRegex(ValueError, "allowed signer"):
+            install.latest_release("2.1.0", str(signers))
+        self.git("tag", "-d", "v2.1.0")
+        self.git("-c", "gpg.format=ssh", "-c", f"user.signingkey={key}", "tag", "-s", "-m", "r", "v2.1.0")
+        self.assertEqual(install.latest_release("2.1.0", str(signers))["version"], "2.1.0")
+        install.install(self.root, "codex", True, action="update", allowed_signers=str(signers))
+        self.assertEqual((self.target/"VERSION").read_text(), "2.1.0")
+        other = self.root/"other_signers"
+        other.write_text("x@example.invalid ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\n")
+        with self.assertRaises(ValueError):
+            install.latest_release("2.1.0", str(other))

@@ -12,7 +12,7 @@ python3 install.py --host gemini --personal --rollback --apply
 python3 install.py --host gemini --personal --uninstall --apply
 ```
 
-For a fresh install from GitHub's latest stable release, use `--download`. Add `--version X.Y.Z` to pin a stable release. For an existing installation, `--update` checks stable releases and `--version` pins the target. Both operations preview by default and need `--apply` to change files.
+For a fresh install from GitHub's latest stable release, use `--download`. Add `--version X.Y.Z` to pin a stable release. For an existing installation, `--update` checks stable releases and `--version` pins the target. Both operations preview by default and need `--apply` to change files. `--check` is read-only: it lists remote stable tags without fetching, prints `Installed vX, latest vY` and exits 0 (current), 10 (update available) or 1 (error or not installed). An update preview lists changed files (`+` added, `~` changed, `-` removed, first 50) and the CHANGELOG entries after the installed version up to the target. The receipt stores the release `version` and tag `commit` plus a `seen` map of tag commits. An update refuses a tag whose commit differs from a recorded one. Local `--upgrade`, `--rollback` and uninstall drop `release` and keep `seen`. `--allowed-signers PATH` on `--download` or `--update` runs `git verify-tag` with that SSH allowed-signers file and rejects unsigned, lightweight or untrusted tags.
 
 ```sh
 python3 install.py --host gemini --personal --download

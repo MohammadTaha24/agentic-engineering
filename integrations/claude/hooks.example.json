@@ -1,5 +1,8 @@
 {
   "hooks": {
+    "SessionStart": [
+      {"hooks": [{"type": "command", "command": "python3 -I '/ABSOLUTE/PATH/integrations/claude/update_check.py' '/ABSOLUTE/PATH/install.py' --personal"}]}
+    ],
     "UserPromptSubmit": [
       {"hooks": [{"type": "command", "command": "python3 -I '/ABSOLUTE/PATH/integrations/claude/advice.py'"}]}
     ],

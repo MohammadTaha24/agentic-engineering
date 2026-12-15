@@ -48,9 +48,9 @@ python3 install.py --host codex --personal --update
 python3 install.py --host codex --personal --update --apply
 ```
 
-The first command checks the latest stable GitHub tag and previews the update. The second checks again and installs it. Restart the host session afterward. To restore the previous managed copy, run `python3 install.py --host codex --personal --rollback --apply`.
+The first command checks the latest stable GitHub tag and previews the update, including a `+`/`~`/`-` file summary and the CHANGELOG entries between your version and the target. To only compare versions, run `python3 install.py --host codex --personal --check`. It writes nothing and exits 0 when current, 10 when an update is available and 1 on error. The second checks again and installs it. Restart the host session afterward. To restore the previous managed copy, run `python3 install.py --host codex --personal --rollback --apply`.
 
-Updates run only on request. The installer fetches a temporary Git snapshot, checks the tag, version and file hashes, and installs only the skill. It refuses local edits, prereleases, downgrades and changed same-version packages. This trusts the upstream repository and tag maintainers. The release manifest detects mismatched files, not a compromised publisher. For an exact version, use the local `--upgrade` command from a reviewed release checkout.
+Updates run only on request. The installer fetches a temporary Git snapshot, checks the tag, version and file hashes, and installs only the skill. It refuses local edits, prereleases, downgrades and changed same-version packages. The receipt records each release tag's commit, and a later update refuses a tag that moved to a different commit. Add `--allowed-signers PATH` (an SSH `allowed_signers` file) to `--download` or `--update` to require a signed annotated tag. This trusts the upstream repository and tag maintainers. The release manifest detects mismatched files, not a compromised publisher. For an exact version, use the local `--upgrade` command from a reviewed release checkout.
 
 ### Manage an installation
 

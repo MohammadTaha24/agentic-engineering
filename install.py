@@ -7,6 +7,7 @@ import re
 import base64
 import hashlib
 import subprocess
+import sys
 import tempfile
 
 SOURCE = Path(__file__).resolve().parent / "skills" / "agentic-engineering"
@@ -144,23 +145,35 @@ def version_tuple(version):
     return tuple(map(int, version.split(".")))
 
 
-def latest_release(version=None):
+def git_env():
+    env = {k:v for k,v in os.environ.items() if k not in
+           ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
+            "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES")}
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    return env
+
+
+def release_tags(pattern="refs/tags/v*", cwd=None):
+    """List (oid, X.Y.Z) for stable tags with ls-remote only. No fetch."""
+    refs = subprocess.check_output(["git", "ls-remote", "--tags", "--refs", UPSTREAM, pattern],
+                                   cwd=cwd, env=git_env(), timeout=90).decode()
+    return re.findall(r"^([0-9a-f]+)\s+refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$", refs, re.M)
+
+
+def latest_release(version=None, allowed_signers=None):
     """Read only regular skill blobs from a stable tag. Never run remote code."""
     if version is not None:
         version_tuple(version)
+    if allowed_signers and not Path(allowed_signers).is_file():
+        raise ValueError("--allowed-signers file not found")
     with tempfile.TemporaryDirectory() as folder:
-        env = {k:v for k,v in os.environ.items() if k not in
-               ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
-                "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES")}
-        env["GIT_TERMINAL_PROMPT"] = "0"
+        env = git_env()
 
-        def git(*args):
-            return subprocess.check_output(["git", *args], cwd=folder, env=env, timeout=90)
+        def git(*args, **kw):
+            return subprocess.check_output(["git", *args], cwd=folder, env=env, timeout=90, **kw)
 
         git("init", "--bare", "--quiet")
-        refs = git("ls-remote", "--tags", "--refs", UPSTREAM,
-                   "refs/tags/v" + version if version else "refs/tags/v*").decode()
-        tags = re.findall(r"^([0-9a-f]+)\s+refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$", refs, re.M)
+        tags = release_tags("refs/tags/v" + version if version else "refs/tags/v*", folder)
         if not tags:
             raise ValueError("No matching stable release found")
         oid, version = max(tags, key=lambda pair: version_tuple(pair[1]))
@@ -168,6 +181,12 @@ def latest_release(version=None):
         git("fetch", "--quiet", "--depth=1", "--no-tags", UPSTREAM, ref+":"+ref)
         if git("rev-parse", ref).decode().strip() != oid:
             raise ValueError("Release tag changed during download")
+        if allowed_signers:
+            try:  # the ref keeps the annotated tag object, so verify-tag sees the signature
+                git("-c", "gpg.format=ssh", "-c", "gpg.ssh.allowedSignersFile=" + str(Path(allowed_signers).resolve()),
+                    "verify-tag", ref)
+            except subprocess.CalledProcessError:
+                raise ValueError(f"Release tag v{version} is not signed by an allowed signer")
         commit = git("rev-parse", ref+"^{commit}").decode().strip()
         prefix = "skills/agentic-engineering/"
         files = {}
@@ -186,22 +205,100 @@ def latest_release(version=None):
         if (hashes(files) != expected or not files.get(Path("SKILL.md"))
                 or files.get(Path("VERSION"), b"").decode().strip() != version):
             raise ValueError("Release integrity or version mismatch")
+        try:
+            changelog = git("show", commit+":CHANGELOG.md", stderr=subprocess.DEVNULL).decode(errors="replace")
+        except subprocess.CalledProcessError:
+            changelog = None
         print(f"Latest stable release v{version} ({commit})")
-        return files
+        return dict(files=files, version=version, commit=commit, changelog=changelog)
+
+
+def base_dir(project, host):
+    # Gemini and Codex consume the shared Agent Skills location.
+    return project.resolve() / {"claude": ".claude", "codex": ".agents", "gemini": ".agents"}[host]
+
+
+def check(project, host):
+    """Read-only. Returns 0 current, 10 update available, 1 error."""
+    try:
+        target = base_dir(project, host) / "skills" / SOURCE.name
+        if target.is_symlink() or not target.is_dir():
+            print("Not installed")
+            return 1
+        vfile = target / "VERSION"
+        current = vfile.read_text().strip() if vfile.is_file() and not vfile.is_symlink() else "1.0.0"
+        tags = release_tags()
+        if not tags:
+            raise ValueError("No stable release found")
+        latest = max((v for _, v in tags), key=version_tuple)
+        if version_tuple(latest) > version_tuple(current):
+            print(f"Installed v{current}, latest v{latest}. Run --update to preview.")
+            return 10
+        print(f"Installed v{current} is current.")
+        return 0
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        print(f"Update check failed: {error}", file=sys.stderr)
+        return 1
+
+
+def show_changes(old, new, changelog):
+    rows = sorted([(p.as_posix(), "+" if p not in old else "~") for p in new if old.get(p) != new[p]]
+                  + [(p.as_posix(), "-") for p in old if p not in new])
+    for name, mark in rows[:50]:
+        print(mark, name)
+    if len(rows) > 50:
+        print(f"... and {len(rows) - 50} more files")
+    try:
+        low = version_tuple(old.get(Path("VERSION"), b"1.0.0").decode().strip())
+        high = version_tuple(new[Path("VERSION")].decode().strip())
+    except (KeyError, ValueError):
+        return
+    lines, keep = [], False
+    for line in (changelog or "").splitlines():
+        if line.startswith("## "):
+            m = re.fullmatch(r"## ([0-9]+\.[0-9]+\.[0-9]+)(?: - .*)?\s*", line)
+            keep = bool(m) and low < version_tuple(m[1]) <= high
+        if keep:
+            lines.append(re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]", "", line))  # data only, no terminal escapes
+    if lines:
+        print("Changelog:")
+        print("\n".join(lines[:120]))
+        if len(lines) > 120:
+            print(f"... and {len(lines) - 120} more lines")
+
+
+def local_changelog():
+    path = Path(__file__).resolve().parent / "CHANGELOG.md"
+    try:
+        return path.read_text(errors="replace") if path.is_file() else None
+    except OSError:
+        return None
+
+
+def is_pin(version, commit):
+    return (isinstance(version, str) and isinstance(commit, str)
+            and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) is not None
+            and re.fullmatch(r"[0-9a-f]{40}", commit) is not None)
+
+
+def valid_pins(record):
+    rel, seen = record.get("release", {}), record.get("seen", {})
+    return ((not rel or (isinstance(rel, dict) and set(rel) == {"version", "commit"}
+                         and is_pin(rel["version"], rel["commit"])))
+            and ("release" not in record or bool(rel))
+            and isinstance(seen, dict) and all(is_pin(v, c) for v, c in seen.items()))
 
 
 def install(project, host, apply=False, limits=False, action="install", version=None,
-            limits_profile=None):
+            limits_profile=None, allowed_signers=None):
     if not project.is_dir():
         raise ValueError("Select an existing project directory")
     if (limits or limits_profile) and (host != "claude" or action not in ("install","upgrade","download","update")):
         raise ValueError("Claude limit settings require install, upgrade, download or update")
     if limits and limits_profile:
         raise ValueError("Choose --limits or --limits-profile, not both")
-    # Gemini and Codex consume the shared Agent Skills location. Keep one
-    # receipt there so switching hosts never creates a shadowing duplicate.
-    base = project.resolve() / {"claude": ".claude", "codex": ".agents",
-                                "gemini": ".agents"}[host]
+    # Keep one receipt in the shared location so switching hosts never creates a shadowing duplicate.
+    base = base_dir(project, host)
     target = base / "skills" / SOURCE.name
     settings = base / "settings.json"
     receipt = base / ".agentic-engineering.json"
@@ -210,8 +307,12 @@ def install(project, host, apply=False, limits=False, action="install", version=
             raise ValueError(f"Expected a non-symlink directory at {path}")
     remote_source = action in ("download", "update")
     source = manifest(SOURCE) if action in ("install", "upgrade") else {}
+    if allowed_signers and not remote_source:
+        raise ValueError("--allowed-signers requires --download or --update")
+    rel = None
     if remote_source:
-        source = latest_release(version)
+        rel = latest_release(version, allowed_signers)
+        source = rel["files"]
         if action == "download":
             action = "install"
     if action in ("install", "upgrade") and not source.get(Path("SKILL.md")):
@@ -222,15 +323,20 @@ def install(project, host, apply=False, limits=False, action="install", version=
     original = regular(receipt)
     record = json.loads(original, object_pairs_hook=unique_object) if original is not None else {}
     if original is not None and (not isinstance(record, dict)
-            or set(record) not in ({"hashes", "limits", "backup"},
-                                   {"hashes", "limits", "backup", "hosts"},
-                                   {"hashes", "limits", "backup", "hosts", "limit_values"})
+            or not {"hashes", "limits", "backup"} <= set(record) <= {"hashes", "limits", "backup", "hosts",
+                                                                     "limit_values", "release", "seen"}
+            or ("limit_values" in record and "hosts" not in record)
+            or not valid_pins(record)
             or not isinstance(record["hashes"], dict)
             or not isinstance(record["limits"], list)
             or ("hosts" in record and (not isinstance(record["hosts"], list)
                 or any(h not in ("codex", "claude", "gemini") for h in record["hosts"])
                 or len(set(record["hosts"])) != len(record["hosts"])) )):
         raise ValueError("Unrecognized receipt. Preserve it for manual review")
+    seen = dict(record.get("seen", {}))
+    if rel and seen.get(rel["version"], rel["commit"]) != rel["commit"]:
+        raise ValueError(f"Release tag v{rel['version']} moved: first seen at {seen[rel['version']]}, "
+                         f"now {rel['commit']}. Verify upstream before trusting it")
     old = manifest(target) if target.exists() else {}
     if record:
         if record["hashes"] != hashes(old) or bool(old) != target.exists():
@@ -331,9 +437,17 @@ def install(project, host, apply=False, limits=False, action="install", version=
                hosts=sorted(hosts))
     if new_limit_values:
         new["limit_values"] = new_limit_values
+    # Only remote installs record a release. Local, rollback and uninstall drop it but keep seen pins.
+    if rel:
+        new["release"] = {"version": rel["version"], "commit": rel["commit"]}
+        seen[rel["version"]] = rel["commit"]
+    if seen:
+        new["seen"] = seen
     if action == "upgrade" and len(hosts) > 1 and old != files:
         print("Warning: this upgrade changes the shared skill used by " +
               ", ".join(sorted(hosts)))
+    if action == "upgrade" and old != files:
+        show_changes(old, files, rel["changelog"] if rel else local_changelog())
     print(action, target, "receipt and one backup:", receipt)
     if raw != merged:
         print("Update Claude limits and back up existing settings:", settings)
@@ -388,7 +502,7 @@ if __name__ == "__main__":
     where.add_argument("--project", type=Path)
     where.add_argument("--personal", action="store_true")
     operations = parser.add_mutually_exclusive_group()
-    for op in ("upgrade","update","rollback","uninstall"):
+    for op in ("upgrade","update","rollback","uninstall","check"):
         operations.add_argument("--"+op, action="store_const", const=op, dest="action")
     parser.set_defaults(action="install")
     parser.add_argument("--host", choices=["codex","claude","gemini"], required=True)
@@ -399,8 +513,15 @@ if __name__ == "__main__":
     parser.add_argument("--download", action="store_true",
                         help="Install the latest stable release instead of local files")
     parser.add_argument("--version", help="Pin --download or --update to a stable X.Y.Z release")
+    parser.add_argument("--allowed-signers", help="Require --download/--update tags signed by an SSH allowed_signers file")
     args = parser.parse_args()
     try:
+        if args.allowed_signers and not (args.download or args.action == "update"):
+            parser.error("--allowed-signers requires --download or --update")
+        if args.action == "check":
+            if args.version or args.limits or args.limits_profile or args.download:
+                parser.error("--check takes only --host and --project/--personal")
+            sys.exit(check(Path.home() if args.personal else args.project, args.host))
         if args.download and args.action != "install":
             parser.error("--download selects install and cannot be combined with another operation")
         if args.version and not (args.download or args.action == "update"):
@@ -408,6 +529,6 @@ if __name__ == "__main__":
         if args.download:
             args.action = "download"
         install(Path.home() if args.personal else args.project, args.host,
-                args.apply, args.limits, args.action, args.version, args.limits_profile)
+                args.apply, args.limits, args.action, args.version, args.limits_profile, args.allowed_signers)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as error:
         parser.error(str(error))
