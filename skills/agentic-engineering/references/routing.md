@@ -1,6 +1,6 @@
 # Choosing a route
 
-First apply host permissions. Read-only work stays read-only in every descendant. Establish the active model from trusted session controls. Reuse the current owner for dependent follow-ups. Give independent outputs to separate owners when overlap saves time.
+First apply host permissions. Read-only work stays read-only in every descendant. Establish the active model from trusted session controls. Reuse the current owner for dependent follow-ups. Give an independent output to a separate owner only after the [admission test](coordination.md).
 
 | Request | Opus directs | Sonnet or identified Codex |
 | --- | --- | --- |

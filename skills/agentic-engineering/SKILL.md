@@ -5,7 +5,7 @@ description: Plan, implement, debug, review or resume engineering changes in Cla
 
 # Agentic engineering
 
-Keep one owner accountable for the result. Within permissions, prioritize verified correctness, then elapsed time within budget, subscription efficiency, context efficiency and recovery. Keep trivial work direct when permitted.
+Keep one owner accountable for the result. Within permissions, prioritize verified correctness, then elapsed time within budget, subscription efficiency, context efficiency and recovery. Keep trivial and coupled work with one owner. A free slot never justifies another agent.
 
 ## Identify the job
 
@@ -32,9 +32,9 @@ In both Claude modes explicitly pin every worker at every depth to sonnet or hai
 
 ## Plan and dispatch dynamically
 
-For every nontrivial request, assess [decomposition](references/planning.md) before implementation. Identify independent outputs, acceptance checks, prerequisites, resources and the critical path. Split by actual dependencies. Multiple backend tasks in one module may run together. Never assign a fixed number per discipline or split one coupled change to fill slots.
+For every nontrivial request, assess [decomposition](references/planning.md) before implementation. Identify independent outputs, acceptance checks, prerequisites, resources and the critical path. Split by actual dependencies. Multiple backend tasks in one module may run together. Never assign a fixed number per discipline.
 
-**Launch eligible independent work concurrently using native subagents when allowed.** Read [coordination](references/coordination.md) before dispatch. Reserve slots first. Prefer hybrid execution: keep one useful stream on a capable main and start the others together before waiting. Use parallel workers when the main directs. Keep one owner for coupled work. If independent work runs serially, explain the specific constraint. For plan-only requests show the proposed split without launching implementation.
+**Add a writer only when the [coordination](references/coordination.md) admission test passes, then launch admitted work together using native subagents when allowed.** Reserve slots first. Prefer hybrid execution: keep one useful stream on a capable main and start the others together before waiting. Use parallel workers when the main directs. If independent work runs serially, explain the specific constraint. For plan-only requests show the proposed split without launching implementation.
 
 Send broad retrieval, including while planning, to read-only lightweight scouts under the [retrieval rule](references/coordination.md). Do lookups of one or two calls directly.
 
