@@ -8,7 +8,7 @@ Use Google's Antigravity App or Antigravity CLI (`agy`). Confirm the installed C
 | Implementation | Gemini 4 Neon | Medium |
 | Complex debugging and consequential review | Gemini 4 Neon | High |
 | Exceptional uncertainty | Gemini 4 Neon | XHigh, justified |
-| Discovery and mechanical work | Gemini 4 Hydrogen | Low |
+| Discovery, including during planning, and mechanical work | Gemini 4 Hydrogen | Low |
 | Routine checks | Gemini 4 Hydrogen | Medium |
 
 Neon is the preferred planner and implementer. Antigravity Orchestrator may select a different executor. Inspect its planner/executor settings and do not assume an Orchestrator selection satisfies the Neon policy. Pin an available explicit model and effort where the host supports them. Recheck the resolved identity when observable. Unknown identity pauses that worker lane.

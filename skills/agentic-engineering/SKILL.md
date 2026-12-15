@@ -22,7 +22,7 @@ Use trusted host information. Recheck after a model change or resume. A plan nam
 
 | Active session | Execution policy |
 | --- | --- |
-| Claude Opus | Inspect via read-only tools, design, decide and assess evidence. Delegate every write, shell command, build, test and executable check. If no permitted worker exists, return a precise blocker and plan. |
+| Claude Opus | Inspect via read-only tools or Haiku scouts, design, decide and assess evidence. Delegate every write, shell command, build, test and executable check. If no permitted worker exists, return a precise blocker and plan. |
 | Claude Sonnet | Execute directly and delegate independent work concurrently. |
 | Codex with known active model | Prefer hybrid execution. Use only approved, included workers of known equal or lower cost when permitted. If worker cost or control is unclear, stay local. |
 | Gemini | Use [Antigravity routing](references/gemini.md). Neon plans and implements. Hydrogen handles bounded lookup, mechanical edits and routine checks. |
@@ -35,6 +35,8 @@ In both Claude modes explicitly pin every worker at every depth to sonnet or hai
 For every nontrivial request, assess [decomposition](references/planning.md) before implementation. Identify independent outputs, acceptance checks, prerequisites, resources and the critical path. Split by actual dependencies. Multiple backend tasks in one module may run together. Never assign a fixed number per discipline or split one coupled change to fill slots.
 
 **Launch eligible independent work concurrently using native subagents when allowed.** Read [coordination](references/coordination.md) before dispatch. Reserve slots first. Prefer hybrid execution: keep one useful stream on a capable main and start the others together before waiting. Use parallel workers when the main directs. Keep one owner for coupled work. If independent work runs serially, explain the specific constraint. For plan-only requests show the proposed split without launching implementation.
+
+Send broad retrieval, including while planning, to read-only lightweight scouts under the [retrieval rule](references/coordination.md). Do lookups of one or two calls directly.
 
 Default to Standard for Claude Pro, ChatGPT Plus, Google AI Pro and unknown plans. Count engineering (Sonnet/Terra/Neon) and lightweight (Haiku/Luna/Hydrogen) helpers separately. Limits in order of engineering, lightweight, combined and depth are Lean 1/2/2/1, Standard 3/7/10/2, Expanded 5/20/25/3. Expanded requires opt-in and headroom. Count descendants and pending launches globally, excluding main. Lightweight helpers are leaves. Respect tighter host limits and [subscription constraints](references/subscriptions.md). Reserve capacity for verification.
 

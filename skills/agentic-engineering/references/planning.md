@@ -4,6 +4,8 @@
 
 Identify who encounters the problem and what they need to accomplish. Follow a concrete example through the current system and collect a counterexample that already works. Separate stated constraints, observed facts and proposed defaults. For a greenfield project use a sample input and expected outcome. Ask only about choices that affect the outcome or authority.
 
+The planner spends its context on decisions, not bulk reading. Before and during planning send broad discovery to [scouts](coordination.md): locating callers, mapping a module, collecting logs or test output, reading docs. Run independent scouts together. Read directly only what one or two calls answer and the decisive spans the scouts cite. Scouts are read-only, so they are allowed in plan-only and research requests within the lightweight cap.
+
 ## Explore the design
 
 Describe two viable approaches when there is a real tradeoff. Include the smallest compatible change. Compare failure behavior, state ownership, security boundaries, migration cost and reversibility. Explain what evidence would change the recommendation. For an uncertain interaction, first walk through a text example with the user. Time-box an authorized spike and keep its results separate from production changes.
