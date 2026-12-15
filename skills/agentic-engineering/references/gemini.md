@@ -11,7 +11,7 @@ Use Google's Antigravity App or Antigravity CLI (`agy`). Confirm the installed C
 | Discovery, including during planning, and mechanical work | Gemini 4 Hydrogen | Low |
 | Routine checks | Gemini 4 Hydrogen | Medium |
 
-Neon is the preferred planner and implementer. Antigravity Orchestrator may select a different executor. Inspect its planner/executor settings and do not assume an Orchestrator selection satisfies the Neon policy. Pin an available explicit model and effort where the host supports them. Recheck the resolved identity when observable. Unknown identity pauses that worker lane.
+Neon is the preferred planner and implementer. Antigravity Orchestrator may select a different executor. Inspect its planner/executor settings and do not assume an Orchestrator selection satisfies the Neon policy. Pin an available explicit model and effort where the host supports them. Recheck the resolved identity when observable. Unknown identity pauses that worker lane. Subagents imported from another host can lose their model field. Re-pin after migration and treat the old pin as lost until the host shows the resolved model.
 
 ## Concurrency
 

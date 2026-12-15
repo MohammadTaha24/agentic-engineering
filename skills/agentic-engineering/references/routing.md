@@ -19,4 +19,8 @@ Record requested alias and effort before launch. Compare trusted observed identi
 When asked why, give the deciding constraint, the chosen owner and the check. Example: “The parser and its test share one contract. I’ll keep them together and replay the failing input.”
 
 
+For each control the plan relies on, such as model pin, concurrency, write permission, read-only scope, worktree and cancellation, label it from this session as enforced, observable, advisory or unknown. Never plan as if an advisory control were enforced. Re-label after a resume or host migration: copied instructions are not copied controls.
+
+On Codex name the surface before relying on a control. A local session, app threads or worktrees, and an Agents API session do not share concurrency, isolation or model guarantees. If this session does not expose a control, mark it unknown and keep writes local.
+
 Use the [Gemini policy](gemini.md) for Antigravity. Decompose first, then select from the reviewed [Claude](../models/claude.json), [Codex](../models/codex.json) and [Gemini](../models/gemini.json) registries. For a model update check the [schema](../models/registry.schema.json), official source, actual availability and subscription restrictions. Run [compatibility](../scripts/compatibility.py) and offline fixtures before accepting changes. New IDs are candidates for review only. Approved alternatives never authorize automatic switching.

@@ -69,6 +69,17 @@ class Providers(unittest.TestCase):
                 {"id":"same","aliases":[],"roles":[],"efforts":[],"delegation":False,"eligibility":[],"alternatives":[],"deprecated":False}]}))
             with self.assertRaises(ValueError): compatibility.audit(tmp)
 
+    def test_duplicate_keys(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("claude.json","codex.json"):
+                (Path(tmp)/name).write_text((compatibility.ROOT/name).read_text())
+            compatibility.audit(compatibility.ROOT)
+            text=(compatibility.ROOT/"gemini.json").read_text()
+            (Path(tmp)/"gemini.json").write_text(text)
+            compatibility.audit(tmp)
+            (Path(tmp)/"gemini.json").write_text(text.replace('"tier": "lightweight"','"tier": "lightweight",\n      "tier": "lightweight"',1))
+            with self.assertRaises(ValueError): compatibility.audit(tmp)
+
     @patch("compatibility.subprocess.run")
     def test_discovery_read_only(self,run):
         run.return_value.stdout="gemini-4-neon-high\tNeon\nfuture-model\tFuture\n"

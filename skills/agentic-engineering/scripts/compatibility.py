@@ -8,6 +8,13 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1] / "models"
 
 
+def _unique(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("duplicate JSON keys in registry")
+    return obj
+
+
 def audit(root=ROOT):
     root = Path(root)
     providers = {}
@@ -15,7 +22,7 @@ def audit(root=ROOT):
     for path in sorted(root.glob("*.json")):
         if path.name == "registry.schema.json":
             continue
-        data = json.loads(path.read_text(encoding="utf8"))
+        data = json.loads(path.read_text(encoding="utf8"), object_pairs_hook=_unique)
         if data.get("version") != 2 or data.get("provider") != path.stem or not data.get("models"):
             raise ValueError("invalid registry version or provider")
         if not isinstance(data.get("source"), str) or not data["source"].startswith("https://"):
